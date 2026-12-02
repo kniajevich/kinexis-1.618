@@ -4,6 +4,7 @@ from .benchmark import BenchmarkReport, measure_core_prototype
 from .cli import main as cli_main
 from .cli import run_cli
 from .decoder import BlockDiffusionDecoder, DecodeResult
+from .golden_search import GoldenSearchResult, golden_section_maximize, golden_section_minimize
 from .loop import BudgetConfig, Orchestrator, StepResult, ToolRunner
 from .memory_store import DocEntry, LocalTextIndex
 from .packing import PackedTernaryMatrix, pack_ternary_matrix, unpack_ternary_matrix
@@ -18,6 +19,7 @@ __all__ = [
     "BudgetConfig",
     "DecodeResult",
     "DocEntry",
+    "GoldenSearchResult",
     "INV_PHI",
     "KinexisPipeline",
     "LatentLoopResult",
@@ -33,6 +35,8 @@ __all__ = [
     "VerificationVerdict",
     "check_z3_smt2",
     "cli_main",
+    "golden_section_maximize",
+    "golden_section_minimize",
     "measure_core_prototype",
     "pack_ternary_matrix",
     "quantize_ternary_matrix",
