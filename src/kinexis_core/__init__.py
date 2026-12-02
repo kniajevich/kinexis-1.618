@@ -4,6 +4,12 @@ from .benchmark import BenchmarkReport, measure_core_prototype
 from .cli import main as cli_main
 from .cli import run_cli
 from .decoder import BlockDiffusionDecoder, DecodeResult
+from .experiments import (
+    ScalingComparison,
+    VerificationGainReport,
+    compare_sequence_scaling,
+    evaluate_verification_gain,
+)
 from .golden_search import GoldenSearchResult, golden_section_maximize, golden_section_minimize
 from .loop import BudgetConfig, Orchestrator, StepResult, ToolRunner
 from .memory_store import DocEntry, LocalTextIndex
@@ -30,11 +36,15 @@ __all__ = [
     "PHI",
     "PackedTernaryMatrix",
     "PipelineResult",
+    "ScalingComparison",
     "StepResult",
     "ToolRunner",
+    "VerificationGainReport",
     "VerificationVerdict",
     "check_z3_smt2",
     "cli_main",
+    "compare_sequence_scaling",
+    "evaluate_verification_gain",
     "golden_section_maximize",
     "golden_section_minimize",
     "measure_core_prototype",
