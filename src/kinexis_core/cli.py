@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import urllib.request
 from dataclasses import asdict
 from pathlib import Path
 from typing import List, Optional
 
 from .benchmark import measure_core_prototype
 from .packing import pack_ternary_matrix
+from .repair_loop import run_repair_loop
 from .report import build_kinexis_report
 from .ternary import quantize_ternary_matrix
-from .repair_loop import run_repair_loop
 from .verifier import check_z3_smt2
 
 
@@ -85,12 +87,30 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
     if args.command == "repair":
         task_text = Path(args.prompt_file).read_text(encoding="utf-8")
         test_text = Path(args.tests_file).read_text(encoding="utf-8")
-        def _stub_gen(_msgs):
-            return "def solution(x):\n    return x\n"
+        llm_url = os.environ.get("KINEXIS_LLM_URL", "").strip()
+        llm_model = os.environ.get("KINEXIS_LLM_MODEL", "qwen2.5-coder").strip()
+        llm_key = os.environ.get("KINEXIS_LLM_API_KEY", "").strip()
+
+        def _gen(msgs):
+            if not llm_url:
+                return "def solution(x):\n    return x\n"
+            req_body = json.dumps({
+                "model": llm_model,
+                "messages": msgs,
+                "temperature": 0.0,
+            }).encode("utf-8")
+            headers = {"Content-Type": "application/json"}
+            if llm_key:
+                headers["Authorization"] = f"Bearer {llm_key}"
+            req = urllib.request.Request(llm_url, data=req_body, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=20.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            return data["choices"][0]["message"]["content"]
+
         res = run_repair_loop(
             task_prompt=task_text,
             test_code=test_text,
-            generate_fn=_stub_gen,
+            generate_fn=_gen,
             max_attempts=max(1, args.max_attempts),
             run_ruff=False,
         )

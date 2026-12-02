@@ -23,3 +23,19 @@ def test_cli_repair_command(tmp_path):
     t_file.write_text('from candidate_mod import solution\ndef test_s():\n    assert solution(5) == 5\n', encoding='utf-8')
     code = run_cli(['repair', '--prompt-file', str(p_file), '--tests-file', str(t_file), '--json'])
     assert code == 0
+
+
+def test_cli_repair_http_generator(tmp_path, monkeypatch):
+    import io, json
+    p_file = tmp_path / 'prompt.txt'
+    t_file = tmp_path / 'test_add.py'
+    p_file.write_text('Add two numbers', encoding='utf-8')
+    t_file.write_text('from candidate_mod import add2\ndef test_a():\n    assert add2(2, 3) == 5\n', encoding='utf-8')
+    class _Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return json.dumps({'choices': [{'message': {'content': 'def add2(a, b):\n    return a + b\n'}}]}).encode('utf-8')
+    monkeypatch.setenv('KINEXIS_LLM_URL', 'http://localhost:8000/v1/chat/completions')
+    monkeypatch.setattr('urllib.request.urlopen', lambda req, timeout=20.0: _Resp())
+    rc = run_cli(['repair', '--prompt-file', str(p_file), '--tests-file', str(t_file), '--json'])
+    assert rc == 0
