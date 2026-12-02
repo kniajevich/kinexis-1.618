@@ -53,3 +53,27 @@ def test_pipeline_runs_optional_repair_loop():
     assert res.repair_result is not None
     assert res.repair_result.passed is True
     assert res.repair_result.attempts_used == 2
+
+
+def test_pipeline_with_memory_store_entry():
+    from kinexis_core.state import LinearStateCore
+    pipe = KinexisPipeline(state_core=LinearStateCore(dim=4))
+    gens = iter([
+        'def double_val(x):\n    return x',
+        'def double_val(x):\n    return x * 2',
+    ])
+    t_code = 'from candidate_mod import double_val\ndef test_d():\n    assert double_val(3) == 6\n'
+    res = pipe.run(
+        query='double',
+        latent_seed=[0.1, 0.2, 0.3, 0.4],
+        latent_step_fn=lambda z, _i: [v * 0.5 for v in z],
+        token_scorer_fn=lambda _c, step, _i: (f't{step}', 0.9),
+        code_task_prompt='Double x',
+        code_test_code=t_code,
+        code_generator_fn=lambda _m: next(gens),
+        max_repair_attempts=3,
+    )
+    assert res.repair_result is not None
+    assert res.repair_result.passed is True
+    assert res.repair_result.attempts_used == 2
+    assert pipe is not None
