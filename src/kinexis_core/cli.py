@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
+import urllib.error
 import urllib.request
 from dataclasses import asdict
 from pathlib import Path
@@ -107,13 +109,19 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
                 data = json.loads(resp.read().decode("utf-8"))
             return data["choices"][0]["message"]["content"]
 
-        res = run_repair_loop(
-            task_prompt=task_text,
-            test_code=test_text,
-            generate_fn=_gen,
-            max_attempts=max(1, args.max_attempts),
-            run_ruff=False,
-        )
+        try:
+            res = run_repair_loop(
+                task_prompt=task_text,
+                test_code=test_text,
+                generate_fn=_gen,
+                max_attempts=max(1, args.max_attempts),
+                run_ruff=False,
+            )
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
+            err_payload = {"passed": False, "error": f"LLM generator failure: {exc}"}
+            print(json.dumps(err_payload, indent=2) if args.json else err_payload, file=sys.stderr if not args.json else sys.stdout)
+            return 2
+
         payload = {
             "passed": res.passed,
             "attempts_used": res.attempts_used,

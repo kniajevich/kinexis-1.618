@@ -39,3 +39,53 @@ def test_cli_repair_http_generator(tmp_path, monkeypatch):
     monkeypatch.setattr('urllib.request.urlopen', lambda req, timeout=20.0: _Resp())
     rc = run_cli(['repair', '--prompt-file', str(p_file), '--tests-file', str(t_file), '--json'])
     assert rc == 0
+
+
+def test_cli_repair_multi_turn_fix(tmp_path, monkeypatch):
+    p_file = tmp_path / "prompt.txt"
+    t_file = tmp_path / "test_clamp.py"
+    p_file.write_text("Clamp x between lo and hi", encoding="utf-8")
+    t_file.write_text(
+        "from candidate_mod import clamp\n"
+        "def test_c():\n"
+        "    assert clamp(15, 0, 10) == 10\n"
+        "    assert clamp(-5, 0, 10) == 0\n"
+        "    assert clamp(4, 0, 10) == 4\n",
+        encoding="utf-8",
+    )
+    replies = [
+        "def clamp(x, lo, hi):\n    return min(x, hi)\n",
+        "def clamp(x, lo, hi):\n    return max(lo, min(x, hi))\n",
+    ]
+    it = iter(replies)
+
+    class _Resp:
+        def __init__(self, txt):
+            self._txt = txt
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self):
+            return json.dumps({"choices": [{"message": {"content": self._txt}}]}).encode("utf-8")
+
+    monkeypatch.setenv("KINEXIS_LLM_URL", "http://localhost:8000/v1/chat/completions")
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=20.0: _Resp(next(it)))
+    rc = run_cli(["repair", "--prompt-file", str(p_file), "--tests-file", str(t_file), "--max-attempts", "3", "--json"])
+    assert rc == 0
+
+
+def test_cli_repair_http_error_returns_2(tmp_path, monkeypatch, capsys):
+    import urllib.error
+    p_file = tmp_path / "prompt.txt"
+    t_file = tmp_path / "test_x.py"
+    p_file.write_text("Return x", encoding="utf-8")
+    t_file.write_text("from candidate_mod import solution\ndef test_s():\n    assert solution(1) == 1\n", encoding="utf-8")
+
+    def _boom(req, timeout=20.0):
+        raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setenv("KINEXIS_LLM_URL", "http://localhost:8000/v1/chat/completions")
+    monkeypatch.setattr("urllib.request.urlopen", _boom)
+    rc = run_cli(["repair", "--prompt-file", str(p_file), "--tests-file", str(t_file), "--json"])
+    out = capsys.readouterr().out
+    assert rc == 2
+    assert '"passed": false' in out.lower()
