@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 from dataclasses import asdict
+from pathlib import Path
 from typing import List, Optional
 
 from .benchmark import measure_core_prototype
 from .packing import pack_ternary_matrix
 from .report import build_kinexis_report
 from .ternary import quantize_ternary_matrix
+from .repair_loop import run_repair_loop
 from .verifier import check_z3_smt2
 
 
@@ -35,6 +37,12 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
     z3_p.add_argument("--smt", type=str, required=True, help="SMT-LIB2 script")
     z3_p.add_argument("--timeout", type=float, default=5.0, help="Timeout in seconds")
     z3_p.add_argument("--json", action="store_true", help="Print JSON output")
+
+    repair_p = sub.add_parser("repair", help="Run code repair loop against pytest tests")
+    repair_p.add_argument("--prompt-file", type=str, required=True, help="Path to prompt text file")
+    repair_p.add_argument("--tests-file", type=str, required=True, help="Path to pytest tests file")
+    repair_p.add_argument("--max-attempts", type=int, default=3, help="Max repair attempts")
+    repair_p.add_argument("--json", action="store_true", help="Print JSON output")
 
     args = parser.parse_args(argv)
 
@@ -73,6 +81,26 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
         payload = asdict(verdict)
         print(json.dumps(payload, indent=2) if args.json else payload)
         return 0 if verdict.passed else 1
+
+    if args.command == "repair":
+        task_text = Path(args.prompt_file).read_text(encoding="utf-8")
+        test_text = Path(args.tests_file).read_text(encoding="utf-8")
+        def _stub_gen(_msgs):
+            return "def solution(x):\n    return x\n"
+        res = run_repair_loop(
+            task_prompt=task_text,
+            test_code=test_text,
+            generate_fn=_stub_gen,
+            max_attempts=max(1, args.max_attempts),
+            run_ruff=False,
+        )
+        payload = {
+            "passed": res.passed,
+            "attempts_used": res.attempts_used,
+            "final_code": res.final_code,
+        }
+        print(json.dumps(payload, indent=2) if args.json else payload)
+        return 0 if res.passed else 1
 
     return 1
 

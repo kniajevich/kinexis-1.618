@@ -9,6 +9,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from .decoder import BlockDiffusionDecoder, DecodeResult
 from .loop import BudgetConfig, Orchestrator, StepResult, ToolRunner
 from .memory_store import LocalTextIndex
+from .repair_loop import GeneratorFn, RepairResult, run_repair_loop
 from .state import LatentLoopResult, LinearStateCore, run_latent_loop
 from .verifier import VerificationVerdict, check_z3_smt2, run_verification_suite
 
@@ -23,6 +24,7 @@ class PipelineResult:
     decode_result: DecodeResult
     verification: Dict[str, VerificationVerdict] = field(default_factory=dict)
     step_history: List[StepResult] = field(default_factory=list)
+    repair_result: Optional[RepairResult] = None
 
 
 @dataclass
@@ -50,6 +52,10 @@ class KinexisPipeline:
         max_latent_iters: int = 8,
         smt2_query: Optional[str] = None,
         tool_checks: Optional[List[Tuple[str, List[str]]]] = None,
+        code_task_prompt: Optional[str] = None,
+        code_test_code: Optional[str] = None,
+        code_generator_fn: Optional[GeneratorFn] = None,
+        max_repair_attempts: int = 3,
     ) -> PipelineResult:
         retrieved = ""
         if self.index is not None:
@@ -79,10 +85,22 @@ class KinexisPipeline:
             tool_verdicts = run_verification_suite(tool_checks[: self.budget.max_steps], runner=self.runner)
             verdicts.update(tool_verdicts)
 
+        repair_res: Optional[RepairResult] = None
+        if code_task_prompt and code_test_code and code_generator_fn is not None:
+            repair_res = run_repair_loop(
+                task_prompt=code_task_prompt,
+                test_code=code_test_code,
+                generate_fn=code_generator_fn,
+                max_attempts=max_repair_attempts,
+                timeout_sec=min(8.0, self.budget.timeout_sec),
+                run_ruff=False,
+            )
+
         return PipelineResult(
             retrieved_context=retrieved,
             latent_result=latent_res,
             decode_result=decode_res,
             verification=verdicts,
             step_history=history,
+            repair_result=repair_res,
         )
