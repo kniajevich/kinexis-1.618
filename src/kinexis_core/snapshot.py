@@ -5,13 +5,43 @@ from __future__ import annotations
 import json
 import struct
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from .memory_store import LocalTextIndex
 from .packing import PackedTernaryMatrix
 from .state import LinearStateCore
 
 MAGIC = b"KNX1"
+
+
+def _extract_docs(index: Optional[LocalTextIndex]) -> List[dict[str, Any]]:
+    if index is None:
+        return []
+    raw_docs = getattr(index, "docs", None)
+    if raw_docs is None:
+        raw_docs = getattr(index, "_docs", None)
+    if raw_docs is None:
+        return []
+
+    iterable = list(raw_docs.values()) if isinstance(raw_docs, dict) else list(raw_docs)
+    out: List[dict[str, Any]] = []
+    for item in iterable:
+        if isinstance(item, dict):
+            out.append({
+                "doc_id": str(item.get("doc_id", item.get("id", ""))),
+                "text": str(item.get("text", item.get("content", ""))),
+                "tags": [str(t) for t in item.get("tags", [])],
+            })
+        else:
+            doc_id = getattr(item, "doc_id", getattr(item, "id", ""))
+            text = getattr(item, "text", getattr(item, "content", ""))
+            tags = getattr(item, "tags", []) or []
+            out.append({
+                "doc_id": str(doc_id),
+                "text": str(text),
+                "tags": [str(t) for t in tags],
+            })
+    return out
 
 
 def save_snapshot(
@@ -28,10 +58,7 @@ def save_snapshot(
         "state_dim": state_core.dim,
         "use_ttt": state_core.use_ttt,
         "state": list(state_core.state),
-        "docs": [
-            {"doc_id": d.doc_id, "text": d.text, "tags": list(d.tags)}
-            for d in (index.docs if index is not None else [])
-        ],
+        "docs": _extract_docs(index),
     }
     meta_bytes = json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     blob = (
