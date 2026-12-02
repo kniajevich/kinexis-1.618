@@ -21,9 +21,9 @@ def test_pipeline_end_to_end() -> None:
     res = pipe.run(
         query="How does Kinexis verify claims?",
         latent_seed=[0.8, -0.4, 0.2],
-        latent_step_fn=lambda z, _it: [v * 0.3 for v in z],
+        latent_step_fn=lambda z, _it: [v * 0.25 for v in z],
         token_scorer_fn=lambda _ctx, p, s: (f"w{p}_{s}", 0.9),
-        max_latent_iters=6,
+        max_latent_iters=12,
     )
 
     assert "arch" in res.retrieved_context

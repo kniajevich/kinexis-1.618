@@ -6,7 +6,7 @@ from src.kinexis_core.cli import run_cli
 
 
 def test_cli_bench_json(capsys) -> None:
-    rc = run_cli(["bench", "--dim", "4", "--iters", "5", "--json"])
+    rc = run_cli(["bench", "--dim", "4", "--iters", "12", "--json"])
     assert rc == 0
     captured = capsys.readouterr().out
     data = json.loads(captured)
