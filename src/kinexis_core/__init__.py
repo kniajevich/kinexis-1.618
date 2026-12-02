@@ -1,7 +1,8 @@
 """Core modules for Kinexis 1.618."""
 
 from .benchmark import BenchmarkReport, measure_core_prototype
-from .code_guard import CodeCheckReport, verify_python_snippet
+from .cli import main as cli_main
+from .cli import run_cli
 from .decoder import BlockDiffusionDecoder, DecodeResult
 from .loop import BudgetConfig, Orchestrator, StepResult, ToolRunner
 from .memory_store import DocEntry, LocalTextIndex
@@ -15,7 +16,6 @@ __all__ = [
     "BenchmarkReport",
     "BlockDiffusionDecoder",
     "BudgetConfig",
-    "CodeCheckReport",
     "DecodeResult",
     "DocEntry",
     "INV_PHI",
@@ -32,12 +32,13 @@ __all__ = [
     "ToolRunner",
     "VerificationVerdict",
     "check_z3_smt2",
+    "cli_main",
     "measure_core_prototype",
     "pack_ternary_matrix",
     "quantize_ternary_matrix",
+    "run_cli",
     "run_latent_loop",
     "run_verification_suite",
     "ternary_matvec",
     "unpack_ternary_matrix",
-    "verify_python_snippet",
 ]

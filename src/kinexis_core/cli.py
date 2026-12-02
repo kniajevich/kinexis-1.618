@@ -1,0 +1,73 @@
+"""Command-line interface for Kinexis 1.618 experiments and checks."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from dataclasses import asdict
+from typing import List, Optional
+
+from .benchmark import measure_core_prototype
+from .packing import pack_ternary_matrix
+from .ternary import quantize_ternary_matrix
+from .verifier import check_z3_smt2
+
+
+def run_cli(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(prog="kinexis", description="Kinexis 1.618 CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    bench_p = sub.add_parser("bench", help="Run 1.58-bit + latent loop benchmark and byte packing stats")
+    bench_p.add_argument("--dim", type=int, default=8, help="Vector dimension")
+    bench_p.add_argument("--iters", type=int, default=8, help="Max latent iterations")
+    bench_p.add_argument("--json", action="store_true", help="Print JSON output")
+
+    z3_p = sub.add_parser("z3", help="Check an SMT-LIB2 string or file with Z3")
+    z3_p.add_argument("--smt", type=str, required=True, help="SMT-LIB2 script")
+    z3_p.add_argument("--timeout", type=float, default=5.0, help="Timeout in seconds")
+    z3_p.add_argument("--json", action="store_true", help="Print JSON output")
+
+    args = parser.parse_args(argv)
+
+    if args.command == "bench":
+        dim = max(1, args.dim)
+        weights = [
+            [0.9 if (i + j) % 3 == 0 else (-0.8 if (i * 3 + j) % 5 == 0 else 0.02) for j in range(dim)]
+            for i in range(dim)
+        ]
+        x = [((k % 5) - 2) * 0.25 for k in range(dim)]
+        q_w, scale = quantize_ternary_matrix(weights)
+        packed = pack_ternary_matrix(q_w, scale)
+        _, report = measure_core_prototype(
+            weights=weights,
+            x=x,
+            latent_step_fn=lambda z, _it: [v * 0.3 for v in z],
+            max_latent_iters=max(1, args.iters),
+        )
+        payload = {
+            "benchmark": asdict(report),
+            "packed_bytes": packed.packed_bytes,
+            "fp32_equivalent_bytes": packed.fp32_equivalent_bytes,
+            "compression_vs_fp32": round(packed.compression_vs_fp32, 2),
+        }
+        print(json.dumps(payload, indent=2) if args.json else payload)
+        return 0
+
+    if args.command == "z3":
+        verdict = check_z3_smt2(args.smt, timeout_sec=args.timeout)
+        payload = asdict(verdict)
+        print(json.dumps(payload, indent=2) if args.json else payload)
+        return 0 if verdict.passed else 1
+
+    return 1
+
+
+func_main = run_cli
+
+
+def main() -> None:
+    raise SystemExit(func_main())
+
+
+if __name__ == "__main__":
+    main()
