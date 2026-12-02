@@ -89,3 +89,16 @@ def test_cli_repair_http_error_returns_2(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert rc == 2
     assert '"passed": false' in out.lower()
+
+
+def test_cli_z3_missing_binary_returns_nonzero(monkeypatch, capsys):
+    from src.kinexis_core.verifier import VerificationVerdict
+
+    monkeypatch.setattr(
+        "src.kinexis_core.cli.check_z3_smt2",
+        lambda smt, timeout_sec=5.0: VerificationVerdict(passed=False, checker="z3", summary="z3 not installed"),
+    )
+    rc = run_cli(["z3", "--smt", "(check-sat)", "--json"])
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert '"passed": false' in out.lower()
