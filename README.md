@@ -23,6 +23,7 @@ python -m kinexis_core.cli repair --prompt-file prompt.txt --tests-file test_sol
 - `KINEXIS_LLM_URL` — OpenAI-compatible chat completions endpoint (optional; falls back to a local stub if unset).
 - `KINEXIS_LLM_MODEL` — model identifier (default: `qwen2.5-coder`).
 - `KINEXIS_LLM_API_KEY` — optional Bearer token.
+- `KINEXIS_LLM_TIMEOUT` — HTTP request timeout in seconds (default: `60.0`).
 
 ## Running Tests
 

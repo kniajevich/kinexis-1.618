@@ -1,7 +1,6 @@
 """Core modules for Kinexis 1.618."""
 
 from .benchmark import BenchmarkReport, measure_core_prototype
-from .cli import main as cli_main
 from .cli import run_cli
 from .decoder import BlockDiffusionDecoder, DecodeResult
 from .experiments import (
