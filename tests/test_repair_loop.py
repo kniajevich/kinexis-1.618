@@ -18,3 +18,24 @@ def test_repair_after_failure():
     res = run_repair_loop("Write clamp", tests, lambda _m: next(seq), max_attempts=3, run_ruff=False)
     assert res.passed is True
     assert res.attempts_used == 2
+
+
+def test_repair_loop_exhausts_attempts_with_feedback():
+    seen_messages = []
+
+    def _gen(msgs):
+        seen_messages.append(msgs)
+        return "def broken_fn(x):\n    return x - 1\n"
+
+    test_code = "from candidate_mod import broken_fn\ndef test_b():\n    assert broken_fn(2) == 5\n"
+    res = run_repair_loop(
+        task_prompt="Return x + 3",
+        test_code=test_code,
+        generate_fn=_gen,
+        max_attempts=2,
+        run_ruff=False,
+    )
+    assert res.passed is False
+    assert res.attempts_used == 2
+    assert len(seen_messages) == 2
+    assert any("assert broken_fn(2) == 5" in m.get("content", "") or "failed" in m.get("content", "").lower() for m in seen_messages[1])
