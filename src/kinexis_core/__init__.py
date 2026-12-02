@@ -1,9 +1,11 @@
-"""Core modules for Kinexis 1.618: orchestrator, ternary ops, linear/TTT state, decoder, index, verifier, benchmark, and pipeline."""
+"""Core modules for Kinexis 1.618."""
 
 from .benchmark import BenchmarkReport, measure_core_prototype
+from .code_guard import CodeCheckReport, verify_python_snippet
 from .decoder import BlockDiffusionDecoder, DecodeResult
 from .loop import BudgetConfig, Orchestrator, StepResult, ToolRunner
 from .memory_store import DocEntry, LocalTextIndex
+from .packing import PackedTernaryMatrix, pack_ternary_matrix, unpack_ternary_matrix
 from .pipeline import INV_PHI, PHI, KinexisPipeline, PipelineResult
 from .state import LatentLoopResult, LinearStateCore, run_latent_loop
 from .ternary import OpStats, quantize_ternary_matrix, ternary_matvec
@@ -13,6 +15,7 @@ __all__ = [
     "BenchmarkReport",
     "BlockDiffusionDecoder",
     "BudgetConfig",
+    "CodeCheckReport",
     "DecodeResult",
     "DocEntry",
     "INV_PHI",
@@ -23,14 +26,18 @@ __all__ = [
     "OpStats",
     "Orchestrator",
     "PHI",
+    "PackedTernaryMatrix",
     "PipelineResult",
     "StepResult",
     "ToolRunner",
     "VerificationVerdict",
     "check_z3_smt2",
     "measure_core_prototype",
+    "pack_ternary_matrix",
     "quantize_ternary_matrix",
     "run_latent_loop",
     "run_verification_suite",
     "ternary_matvec",
+    "unpack_ternary_matrix",
+    "verify_python_snippet",
 ]

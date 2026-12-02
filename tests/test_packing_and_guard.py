@@ -1,0 +1,24 @@
+"""Tests for packed ternary matrices and live code verification guard."""
+
+from src.kinexis_core.code_guard import verify_python_snippet
+from src.kinexis_core.packing import pack_ternary_matrix, unpack_ternary_matrix
+
+
+def test_pack_and_unpack_roundtrip() -> None:
+    mat = [
+        [1, 0, -1, 1],
+        [-1, -1, 0, 1],
+        [0, 1, -1, 0],
+    ]
+    packed = pack_ternary_matrix(mat, scale=0.5)
+    assert packed.packed_bytes == 3
+    assert packed.fp32_equivalent_bytes == 48
+    assert packed.compression_vs_fp32 == 16.0
+    assert unpack_ternary_matrix(packed) == mat
+
+
+def test_verify_python_snippet_passes_valid_code() -> None:
+    mod = "def add_nums(a: int, b: int) -> int:\n    return a + b\n"
+    tests = "from candidate_mod import add_nums\n\ndef test_add() -> None:\n    assert add_nums(2, 3) == 5\n"
+    report = verify_python_snippet(mod, tests, run_ruff=False)
+    assert report.passed
