@@ -9,8 +9,12 @@ from typing import List, Optional
 
 from .benchmark import measure_core_prototype
 from .packing import pack_ternary_matrix
+from .report import build_kinexis_report
 from .ternary import quantize_ternary_matrix
 from .verifier import check_z3_smt2
+
+
+func_main: Optional[object] = None
 
 
 def run_cli(argv: Optional[List[str]] = None) -> int:
@@ -19,10 +23,15 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
 
     bench_p = sub.add_parser("bench", help="Run 1.58-bit + latent loop benchmark and byte packing stats")
     bench_p.add_argument("--dim", type=int, default=8, help="Vector dimension")
-    bench_p.add_argument("--iters", type=int, default=8, help="Max latent iterations")
+    bench_p.add_argument("--iters", type=int, default=12, help="Max latent iterations")
     bench_p.add_argument("--json", action="store_true", help="Print JSON output")
 
-    z3_p = sub.add_parser("z3", help="Check an SMT-LIB2 string or file with Z3")
+    report_p = sub.add_parser("report", help="Build combined metrics report")
+    report_p.add_argument("--seq-len", type=int, default=64, help="Sequence length for scaling check")
+    report_p.add_argument("--dim", type=int, default=8, help="Vector dimension")
+    report_p.add_argument("--json", action="store_true", help="Print JSON output")
+
+    z3_p = sub.add_parser("z3", help="Check an SMT-LIB2 string with Z3")
     z3_p.add_argument("--smt", type=str, required=True, help="SMT-LIB2 script")
     z3_p.add_argument("--timeout", type=float, default=5.0, help="Timeout in seconds")
     z3_p.add_argument("--json", action="store_true", help="Print JSON output")
@@ -41,7 +50,7 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
         _, report = measure_core_prototype(
             weights=weights,
             x=x,
-            latent_step_fn=lambda z, _it: [v * 0.3 for v in z],
+            latent_step_fn=lambda z, _it: [v * 0.25 for v in z],
             max_latent_iters=max(1, args.iters),
         )
         payload = {
@@ -50,6 +59,12 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
             "fp32_equivalent_bytes": packed.fp32_equivalent_bytes,
             "compression_vs_fp32": round(packed.compression_vs_fp32, 2),
         }
+        print(json.dumps(payload, indent=2) if args.json else payload)
+        return 0
+
+    if args.command == "report":
+        rep = build_kinexis_report(seq_len=args.seq_len, dim=args.dim)
+        payload = rep.to_dict()
         print(json.dumps(payload, indent=2) if args.json else payload)
         return 0
 
@@ -66,6 +81,7 @@ func_main = run_cli
 
 
 def main() -> None:
+    assert callable(func_main)
     raise SystemExit(func_main())
 
 

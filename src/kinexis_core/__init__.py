@@ -15,6 +15,7 @@ from .loop import BudgetConfig, Orchestrator, StepResult, ToolRunner
 from .memory_store import DocEntry, LocalTextIndex
 from .packing import PackedTernaryMatrix, pack_ternary_matrix, unpack_ternary_matrix
 from .pipeline import INV_PHI, PHI, KinexisPipeline, PipelineResult
+from .report import KinexisReport, build_kinexis_report
 from .state import LatentLoopResult, LinearStateCore, run_latent_loop
 from .ternary import OpStats, quantize_ternary_matrix, ternary_matvec
 from .verifier import VerificationVerdict, check_z3_smt2, run_verification_suite
@@ -28,6 +29,7 @@ __all__ = [
     "GoldenSearchResult",
     "INV_PHI",
     "KinexisPipeline",
+    "KinexisReport",
     "LatentLoopResult",
     "LinearStateCore",
     "LocalTextIndex",
@@ -41,6 +43,7 @@ __all__ = [
     "ToolRunner",
     "VerificationGainReport",
     "VerificationVerdict",
+    "build_kinexis_report",
     "check_z3_smt2",
     "cli_main",
     "compare_sequence_scaling",
