@@ -92,6 +92,7 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
         llm_url = os.environ.get("KINEXIS_LLM_URL", "").strip()
         llm_model = os.environ.get("KINEXIS_LLM_MODEL", "qwen2.5-coder").strip()
         llm_key = os.environ.get("KINEXIS_LLM_API_KEY", "").strip()
+        llm_timeout = float(os.environ.get("KINEXIS_LLM_TIMEOUT", "60.0"))
 
         def _gen(msgs):
             if not llm_url:
@@ -105,7 +106,7 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
             if llm_key:
                 headers["Authorization"] = f"Bearer {llm_key}"
             req = urllib.request.Request(llm_url, data=req_body, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=20.0) as resp:
+            with urllib.request.urlopen(req, timeout=llm_timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             return data["choices"][0]["message"]["content"]
 
