@@ -1,13 +1,19 @@
-"""Temporary-sandbox verification of generated Python code and tests using pytest/ruff."""
+"""Sandboxed verification of generated Python code and tests using pytest/ruff."""
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional
+
+try:
+    import resource
+except ImportError:  # pragma: no cover
+    resource = None  # type: ignore
 
 
 @dataclass
@@ -17,16 +23,54 @@ class CodeCheckReport:
     lint_output: Optional[str] = None
 
 
+def _build_restricted_env() -> Dict[str, str]:
+    blocked_prefixes = ("AWS_", "AZURE_", "GCP_", "GOOGLE_", "CF_", "CLOUDFLARE_", "OPENAI_", "ANTHROPIC_", "HF_")
+    blocked_exact = {"GITHUB_TOKEN", "KINEXIS_LLM_API_KEY", "API_KEY", "SECRET_KEY"}
+    clean: Dict[str, str] = {}
+    for key, val in os.environ.items():
+        upper = key.upper()
+        if upper in blocked_exact or any(upper.startswith(p) for p in blocked_prefixes):
+            continue
+        clean[key] = val
+    clean["PYTHONDONTWRITEBYTECODE"] = "1"
+    clean["PYTHONUNBUFFERED"] = "1"
+    return clean
+
+
+def _preexec_limits(timeout_sec: float, max_mem_mb: int = 512):
+    def _apply() -> None:
+        if resource is None:
+            return
+        cpu_limit = max(1, int(timeout_sec) + 1)
+        if hasattr(resource, "RLIMIT_CPU"):
+            try:
+                resource.setrlimit(resource.RLIMIT_CPU, (cpu_limit, cpu_limit))
+            except (ValueError, OSError):
+                pass
+        if hasattr(resource, "RLIMIT_AS") and max_mem_mb > 0:
+            mem_bytes = max_mem_mb * 1024 * 1024
+            try:
+                resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
+            except (ValueError, OSError):
+                pass
+
+    return _apply
+
+
 def verify_python_snippet(
     module_code: str,
     test_code: str,
     timeout_sec: float = 8.0,
     run_ruff: bool = True,
+    max_mem_mb: int = 512,
 ) -> CodeCheckReport:
     """Writes candidate module and pytest suite to a temp dir and executes checks."""
     pytest_bin = shutil.which("pytest")
     if not pytest_bin:
         return CodeCheckReport(passed=False, pytest_output="pytest not found in PATH")
+
+    restricted_env = _build_restricted_env()
+    preexec = _preexec_limits(timeout_sec=timeout_sec, max_mem_mb=max_mem_mb) if os.name == "posix" else None
 
     with tempfile.TemporaryDirectory(prefix="kinexis_guard_") as tmp_dir:
         root = Path(tmp_dir)
@@ -40,6 +84,8 @@ def verify_python_snippet(
                 capture_output=True,
                 text=True,
                 timeout=timeout_sec,
+                env=restricted_env,
+                preexec_fn=preexec,
                 check=False,
             )
             lint_out = (lint_proc.stdout + "\n" + lint_proc.stderr).strip()[:1500]
@@ -51,6 +97,8 @@ def verify_python_snippet(
                 capture_output=True,
                 text=True,
                 timeout=timeout_sec,
+                env=restricted_env,
+                preexec_fn=preexec,
                 check=False,
             )
         except subprocess.TimeoutExpired:

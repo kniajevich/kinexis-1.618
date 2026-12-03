@@ -27,3 +27,13 @@ def test_verify_python_snippet_passes_valid_code() -> None:
 def test_verify_python_snippet_rejects_syntax_error() -> None:
     rep = verify_python_snippet('def broken(:\n    return 1\n', 'from candidate_mod import broken\ndef test_ok():\n    assert broken() == 1\n')
     assert rep.passed is False
+
+
+def test_restricted_env_strips_secrets(monkeypatch) -> None:
+    from src.kinexis_core.code_guard import _build_restricted_env
+    monkeypatch.setenv('GITHUB_TOKEN', 'secret_val')
+    monkeypatch.setenv('OPENAI_API_KEY', 'secret_key')
+    env = _build_restricted_env()
+    assert 'GITHUB_TOKEN' not in env
+    assert 'OPENAI_API_KEY' not in env
+    assert env.get('PYTHONDONTWRITEBYTECODE') == '1'

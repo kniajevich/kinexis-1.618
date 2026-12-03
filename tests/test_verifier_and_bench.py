@@ -42,3 +42,9 @@ def test_check_z3_smt2_empty_query() -> None:
     res = check_z3_smt2('', timeout_sec=1.0)
     assert isinstance(res.passed, bool)
     assert res.checker == 'z3'
+
+
+def test_check_z3_expected_status_mismatch() -> None:
+    from src.kinexis_core.verifier import check_z3_smt2
+    res = check_z3_smt2('(check-sat)', timeout_sec=1.0, expected_status='unsat')
+    assert res.passed is False
