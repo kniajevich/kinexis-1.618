@@ -25,6 +25,7 @@ class RepairResult:
     attempts_used: int
     final_code: str
     history: List[AttemptRecord] = field(default_factory=list)
+    last_feedback: Optional[str] = None
 
 
 def extract_python_code(raw: str, prefer_single_func: bool = False) -> str:
@@ -99,4 +100,8 @@ def run_repair_loop(
         fail_msg = 'Tests failed:\n' + report.pytest_output + '\nFix the code.'
         messages.append({'role': 'user', 'content': fail_msg})
 
-    return RepairResult(False, len(history), last_code, history)
+    last_fb = None
+    if history:
+        rec = history[-1]
+        last_fb = rec.syntax_error if not rec.valid_syntax else (rec.report.pytest_output if rec.report else None)
+    return RepairResult(False, len(history), last_code, history, last_fb)

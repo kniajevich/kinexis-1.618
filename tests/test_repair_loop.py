@@ -39,3 +39,16 @@ def test_repair_loop_exhausts_attempts_with_feedback():
     assert res.attempts_used == 2
     assert len(seen_messages) == 2
     assert any("assert broken_fn(2) == 5" in m.get("content", "") or "failed" in m.get("content", "").lower() for m in seen_messages[1])
+
+
+def test_repair_loop_exposes_last_feedback() -> None:
+    from src.kinexis_core.repair_loop import run_repair_loop
+    res = run_repair_loop(
+        task_prompt='Return 42',
+        test_code='from candidate_mod import f\ndef test_f():\n    assert f() == 42\n',
+        generate_fn=lambda _msgs: 'def f():\n    return 1\n',
+        max_attempts=1,
+        run_ruff=False,
+    )
+    assert res.passed is False
+    assert res.last_feedback
