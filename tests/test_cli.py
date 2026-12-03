@@ -114,3 +114,18 @@ def test_cli_repair_json_includes_last_feedback(tmp_path, capsys) -> None:
     assert rc == 1
     out = capsys.readouterr().out
     assert 'last_feedback' in out
+
+
+def test_cli_z3_expected_status(monkeypatch, capsys) -> None:
+    from src.kinexis_core.cli import run_cli
+    from src.kinexis_core.verifier import VerificationVerdict
+    seen = {}
+    def _fake_z3(smt, timeout_sec=5.0, expected_status=None):
+        seen['expected_status'] = expected_status
+        return VerificationVerdict(passed=False, checker='z3-py', summary='sat', status='sat')
+    monkeypatch.setattr('src.kinexis_core.cli.check_z3_smt2', _fake_z3)
+    rc = run_cli(['z3', '--smt', '(check-sat)', '--expected-status', 'unsat', '--json'])
+    assert rc == 1
+    assert seen['expected_status'] == 'unsat'
+    out = capsys.readouterr().out
+    assert '"status": "sat"' in out

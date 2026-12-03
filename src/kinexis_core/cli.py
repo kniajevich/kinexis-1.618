@@ -40,6 +40,7 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
     z3_p = sub.add_parser("z3", help="Check an SMT-LIB2 string with Z3")
     z3_p.add_argument("--smt", type=str, required=True, help="SMT-LIB2 script")
     z3_p.add_argument("--timeout", type=float, default=5.0, help="Timeout in seconds")
+    z3_p.add_argument("--expected-status", type=str, default=None, choices=["sat", "unsat"], help="Expected solver status")
     z3_p.add_argument("--json", action="store_true", help="Print JSON output")
 
     repair_p = sub.add_parser("repair", help="Run code repair loop against pytest tests")
@@ -81,7 +82,10 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
         return 0
 
     if args.command == "z3":
-        verdict = check_z3_smt2(args.smt, timeout_sec=args.timeout)
+        if args.expected_status is not None:
+            verdict = check_z3_smt2(args.smt, timeout_sec=args.timeout, expected_status=args.expected_status)
+        else:
+            verdict = check_z3_smt2(args.smt, timeout_sec=args.timeout)
         payload = asdict(verdict)
         print(json.dumps(payload, indent=2) if args.json else payload)
         return 0 if verdict.passed else 1
