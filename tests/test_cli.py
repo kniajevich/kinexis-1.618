@@ -102,3 +102,15 @@ def test_cli_z3_missing_binary_returns_nonzero(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert rc == 1
     assert '"passed": false' in out.lower()
+
+
+def test_cli_repair_json_includes_last_feedback(tmp_path, capsys) -> None:
+    from src.kinexis_core.cli import run_cli
+    p_file = tmp_path / 'prompt.txt'
+    t_file = tmp_path / 'test_sol.py'
+    p_file.write_text('Return 10', encoding='utf-8')
+    t_file.write_text('from candidate_mod import solution\ndef test_s():\n    assert solution(1) == 10\n', encoding='utf-8')
+    rc = run_cli(['repair', '--prompt-file', str(p_file), '--tests-file', str(t_file), '--max-attempts', '1', '--json'])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert 'last_feedback' in out

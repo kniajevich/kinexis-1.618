@@ -127,6 +127,7 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
             "passed": res.passed,
             "attempts_used": res.attempts_used,
             "final_code": res.final_code,
+            "last_feedback": res.last_feedback,
         }
         print(json.dumps(payload, indent=2) if args.json else payload)
         return 0 if res.passed else 1
