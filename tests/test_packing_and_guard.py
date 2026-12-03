@@ -94,3 +94,16 @@ def test_top_level_package_lazy_exports() -> None:
     assert callable(kinexis_core.pack_ternary_matrix)
     with pytest.raises(AttributeError):
         _ = kinexis_core.nonexistent_symbol_xyz
+
+
+def test_local_text_index_search_and_budget() -> None:
+    from src.kinexis_core.memory_store import LocalTextIndex
+    idx = LocalTextIndex()
+    idx.add_document('d1', 'Ternary quantization and Z3 formal verification', tags=['z3', 'ternary'])
+    idx.add_document('d2', 'Latent loop convergence with golden ratio step', tags=['latent'])
+    assert idx.search('ternary', top_k=0) == []
+    assert idx.search('ternary', top_k=-1) == []
+    hits = idx.search('ternary z3', top_k=2)
+    assert hits and hits[0][0] == 'd1'
+    compressed = idx.retrieve_compressed('ternary z3', max_chars=45, top_k=2)
+    assert len(compressed) <= 45

@@ -38,6 +38,8 @@ class LocalTextIndex:
         self._tf[doc_id] = counts
 
     def search(self, query: str, top_k: int = 3) -> List[Tuple[str, float, str]]:
+        if top_k <= 0:
+            return []
         q_tokens = _tokenize(query)
         if not q_tokens:
             return []
