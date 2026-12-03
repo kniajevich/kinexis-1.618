@@ -61,6 +61,11 @@ class LinearStateCore:
         self.state = next_state
         return out
 
+    def reset_state(self) -> None:
+        """Resets recurrent state and optional TTT fast weights to initial values."""
+        self.state = [0.0] * self.dim
+        self.fast_weights = [1.0] * self.dim
+
     def forward_sequence(self, seq: List[List[float]]) -> List[List[float]]:
         """Processes a sequence of vectors linearly in sequence length."""
         return [self.step(token) for token in seq]

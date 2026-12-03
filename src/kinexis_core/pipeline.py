@@ -56,7 +56,11 @@ class KinexisPipeline:
         code_test_code: Optional[str] = None,
         code_generator_fn: Optional[GeneratorFn] = None,
         max_repair_attempts: int = 3,
+        auto_reset: bool = True,
     ) -> PipelineResult:
+        if auto_reset and hasattr(self.state_core, "reset_state"):
+            self.state_core.reset_state()
+
         retrieved = ""
         if self.index is not None:
             retrieved = self.index.retrieve_compressed(query, max_chars=self._memory_char_budget())

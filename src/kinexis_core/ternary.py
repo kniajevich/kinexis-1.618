@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import List
 
@@ -15,7 +16,6 @@ class OpStats:
 
 def quantize_ternary_matrix(weights: List[List[float]], deadzone: float = 0.25) -> tuple[List[List[int]], float]:
     """Quantizes a 2D float matrix into {-1, 0, +1} with mean-abs scale."""
-    import math
     if deadzone < 0.0 or not math.isfinite(deadzone):
         raise ValueError("deadzone must be a finite non-negative number")
     if not weights or not weights[0]:
@@ -49,11 +49,23 @@ def ternary_matvec(weights_t: List[List[int]], scale: float, x: List[float]) -> 
     """Computes y = scale * (W_ternary @ x) using only additions/subtractions and scaling."""
     out_dim = len(weights_t)
     if out_dim == 0:
+        if x:
+            raise ValueError("weights_t is empty but x is not")
         return [], OpStats(add_sub_ops=0, mul_ops=0, zero_ratio=1.0)
 
     in_dim = len(weights_t[0])
     if len(x) != in_dim:
         raise ValueError(f"input dim {len(x)} != weight cols {in_dim}")
+
+    for idx, val in enumerate(x):
+        if not math.isfinite(val):
+            raise ValueError(f"Input vector x contains non-finite value at index {idx}: {val}")
+
+    for r_idx, row in enumerate(weights_t):
+        if len(row) != in_dim:
+            raise ValueError(
+                f"Dimension mismatch at row {r_idx}: row length {len(row)} != expected cols {in_dim}"
+            )
 
     total_entries = out_dim * in_dim
     zero_count = 0

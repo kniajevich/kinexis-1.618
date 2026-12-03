@@ -79,7 +79,7 @@ def test_tool_runner_handles_oserror(monkeypatch) -> None:
     monkeypatch.setattr(ToolRunner, 'ALLOWED_TOOLS', {'fake_tool'})
     def _boom(*_a, **_kw):
         raise OSError('permission denied')
-    monkeypatch.setattr(subprocess, 'run', _boom)
+    monkeypatch.setattr(subprocess, 'Popen', _boom)
     runner = ToolRunner()
     ok, out = runner.run('fake_tool')
     assert ok is False
@@ -217,7 +217,7 @@ def test_verify_python_snippet_handles_oserror(monkeypatch) -> None:
     def _boom(*_args, **_kwargs):
         raise OSError('exec format error')
 
-    monkeypatch.setattr(subprocess, 'run', _boom)
+    monkeypatch.setattr(subprocess, 'Popen', _boom)
     rep = verify_python_snippet('def f(x): return x', 'def test_f(): assert True', run_ruff=False)
     assert rep.passed is False
     assert 'execution error' in rep.pytest_output

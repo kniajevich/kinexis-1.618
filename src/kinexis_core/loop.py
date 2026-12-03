@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional
@@ -24,6 +26,16 @@ class StepResult:
     ok: bool
     output: str
     elapsed_sec: float
+
+
+def _kill_process_group(proc: subprocess.Popen[str]) -> None:
+    if sys.platform != "win32":
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    else:
+        proc.kill()
 
 
 class ToolRunner:
@@ -60,21 +72,29 @@ class ToolRunner:
             if key in os.environ
         }
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        proc: Optional[subprocess.Popen[str]] = None
         try:
-            proc = subprocess.run(
+            proc = subprocess.Popen(
                 [binary, *args],
-                capture_output=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=(sys.platform != "win32"),
                 text=True,
-                timeout=timeout_sec,
                 env=env,
-                check=False,
             )
+            stdout, stderr = proc.communicate(timeout=timeout_sec)
         except subprocess.TimeoutExpired:
+            if proc is not None:
+                _kill_process_group(proc)
+                proc.communicate()
             return False, f"tool timed out after {timeout_sec}s: {tool}"
         except OSError as exc:
+            if proc is not None:
+                _kill_process_group(proc)
+                proc.communicate()
             return False, f"tool execution error ({tool}): {exc}"
 
-        combined = (proc.stdout + "\n" + proc.stderr).strip()
+        combined = ((stdout or "") + "\n" + (stderr or "")).strip()
         return proc.returncode == 0, combined[:2000]
 
 
