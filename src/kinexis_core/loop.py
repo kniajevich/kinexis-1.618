@@ -54,7 +54,11 @@ class ToolRunner:
         if not binary:
             return False, f"tool not installed: {tool}"
 
-        env = os.environ.copy()
+        env = {
+            key: os.environ[key]
+            for key in ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL")
+            if key in os.environ
+        }
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         try:
             proc = subprocess.run(

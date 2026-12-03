@@ -32,9 +32,14 @@ class LinearStateCore:
         """Updates recurrent state for one token/step in O(dim) time and O(dim) memory."""
         if len(x) != self.dim:
             raise ValueError(f"expected input dim {self.dim}, got {len(x)}")
+        if any(not math.isfinite(v) for v in x):
+            raise ValueError("input vector x must contain only finite values")
 
-        if decay_raw is not None and len(decay_raw) != self.dim:
-            raise ValueError(f'expected decay_raw dim {self.dim}, got {len(decay_raw)}')
+        if decay_raw is not None:
+            if len(decay_raw) != self.dim:
+                raise ValueError(f'expected decay_raw dim {self.dim}, got {len(decay_raw)}')
+            if any(not math.isfinite(v) for v in decay_raw):
+                raise ValueError("decay_raw must contain only finite values")
         decays = decay_raw if decay_raw is not None else [0.0] * self.dim
         next_state: List[float] = []
         out: List[float] = []

@@ -165,3 +165,34 @@ def test_snapshot_roundtrip_and_decoder(tmp_path) -> None:
     assert out.passes == 1
     assert out.tokens == ['t0', 't1', 't2', 't3']
     assert BlockDiffusionDecoder(block_size=0).decode_block(['ctx'], lambda _v, _p, _s: ('x', 1.0)).passes == 0
+
+
+def test_state_core_rejects_non_finite_and_runner_filters_env(monkeypatch, tmp_path) -> None:
+    import math
+    import os
+    import pytest
+    from src.kinexis_core.loop import ToolRunner
+    from src.kinexis_core.state import LinearStateCore
+
+    core = LinearStateCore(dim=2, use_ttt=True)
+    with pytest.raises(ValueError, match='finite values'):
+        core.step([math.nan, 0.1])
+    with pytest.raises(ValueError, match='decay_raw'):
+        core.step([0.1, 0.2], decay_raw=[0.0, math.inf])
+
+    script = tmp_path / 'fake_pytest'
+    out_file = tmp_path / 'secret_seen.txt'
+    script.write_text(
+        '#!/usr/bin/env python3\n'
+        'import os, pathlib, sys\n'
+        f'pathlib.Path({str(out_file)!r}).write_text(os.environ.get("SECRET_TOKEN", "<missing>"))\n'
+        'sys.exit(0)\n',
+        encoding='utf-8',
+    )
+    script.chmod(0o755)
+    import shutil
+    monkeypatch.setenv('SECRET_TOKEN', 'super-secret-value')
+    monkeypatch.setattr(shutil, 'which', lambda _name: str(script))
+    ok, out = ToolRunner().run('pytest', args=[])
+    assert ok is True, out
+    assert out_file.read_text(encoding='utf-8') == '<missing>'
