@@ -57,9 +57,11 @@ def ternary_matvec(weights_t: List[List[int]], scale: float, x: List[float]) -> 
     if len(x) != in_dim:
         raise ValueError(f"input dim {len(x)} != weight cols {in_dim}")
 
-    for idx, val in enumerate(x):
-        if not math.isfinite(val):
-            raise ValueError(f"Input vector x contains non-finite value at index {idx}: {val}")
+    if not math.isfinite(scale):
+        raise ValueError("scale must be a finite number")
+
+    if not all(math.isfinite(val) for val in x):
+        raise ValueError("Input vector x contains non-finite value")
 
     for r_idx, row in enumerate(weights_t):
         if len(row) != in_dim:

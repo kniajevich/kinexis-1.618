@@ -86,7 +86,14 @@ class ToolRunner:
         except subprocess.TimeoutExpired:
             if proc is not None:
                 _kill_process_group(proc)
-                proc.communicate()
+                try:
+                    proc.communicate(timeout=1.0)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    try:
+                        proc.communicate(timeout=1.0)
+                    except Exception:
+                        pass
             return False, f"tool timed out after {timeout_sec}s: {tool}"
         except OSError as exc:
             if proc is not None:

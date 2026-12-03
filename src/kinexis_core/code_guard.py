@@ -54,6 +54,12 @@ def _preexec_limits(timeout_sec: float, max_mem_mb: int = 512):
             except (ValueError, OSError):
                 pass
 
+        if hasattr(resource, "RLIMIT_NPROC"):
+            try:
+                resource.setrlimit(resource.RLIMIT_NPROC, (32, 32))
+            except (ValueError, OSError):
+                pass
+
     return _apply
 
 
