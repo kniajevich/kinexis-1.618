@@ -36,3 +36,9 @@ def test_run_verification_suite_missing_tool_is_safe() -> None:
     res = run_verification_suite([("ruff", ["--version"])])
     assert "ruff" in res
     assert isinstance(res["ruff"].passed, bool)
+
+
+def test_check_z3_smt2_empty_query() -> None:
+    res = check_z3_smt2('', timeout_sec=1.0)
+    assert isinstance(res.passed, bool)
+    assert res.checker == 'z3'
