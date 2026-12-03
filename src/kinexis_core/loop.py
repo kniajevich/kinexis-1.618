@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import time
@@ -53,16 +54,21 @@ class ToolRunner:
         if not binary:
             return False, f"tool not installed: {tool}"
 
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         try:
             proc = subprocess.run(
                 [binary, *args],
                 capture_output=True,
                 text=True,
                 timeout=timeout_sec,
+                env=env,
                 check=False,
             )
         except subprocess.TimeoutExpired:
             return False, f"tool timed out after {timeout_sec}s: {tool}"
+        except OSError as exc:
+            return False, f"tool execution error ({tool}): {exc}"
 
         combined = (proc.stdout + "\n" + proc.stderr).strip()
         return proc.returncode == 0, combined[:2000]

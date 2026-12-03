@@ -70,3 +70,17 @@ def test_state_and_latent_loop_validation() -> None:
         run_latent_loop([0.0], lambda z, _it: z, max_iters=0)
     with pytest.raises(ValueError):
         run_latent_loop([0.0], lambda z, _it: z, tol=-1e-3)
+
+
+def test_tool_runner_handles_oserror(monkeypatch) -> None:
+    import subprocess
+    from src.kinexis_core.loop import ToolRunner
+    monkeypatch.setattr('shutil.which', lambda _t: '/usr/bin/fake_tool')
+    monkeypatch.setattr(ToolRunner, 'ALLOWED_TOOLS', {'fake_tool'})
+    def _boom(*_a, **_kw):
+        raise OSError('permission denied')
+    monkeypatch.setattr(subprocess, 'run', _boom)
+    runner = ToolRunner()
+    ok, out = runner.run('fake_tool')
+    assert ok is False
+    assert 'permission denied' in out
