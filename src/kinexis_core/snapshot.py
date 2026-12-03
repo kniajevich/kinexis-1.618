@@ -84,18 +84,19 @@ def load_snapshot(
     if len(raw) != 12 + meta_len + weights_len:
         raise ValueError("corrupted Kinexis snapshot length")
 
-    meta = json.loads(raw[12 : 12 + meta_len].decode("utf-8"))
-    weights_data = raw[12 + meta_len :]
-
-    packed = PackedTernaryMatrix(
-        rows=int(meta["rows"]),
-        cols=int(meta["cols"]),
-        scale=float(meta["scale"]),
-        data=weights_data,
-    )
-
-    core = LinearStateCore(dim=int(meta["state_dim"]), use_ttt=bool(meta["use_ttt"]))
-    loaded_state: List[float] = [float(v) for v in meta["state"]]
+    try:
+        meta = json.loads(raw[12 : 12 + meta_len].decode("utf-8"))
+        weights_data = raw[12 + meta_len :]
+        packed = PackedTernaryMatrix(
+            rows=int(meta["rows"]),
+            cols=int(meta["cols"]),
+            scale=float(meta["scale"]),
+            data=weights_data,
+        )
+        core = LinearStateCore(dim=int(meta["state_dim"]), use_ttt=bool(meta.get("use_ttt", False)))
+        loaded_state: List[float] = [float(v) for v in meta["state"]]
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise ValueError("corrupted Kinexis snapshot metadata") from exc
     if len(loaded_state) != core.dim:
         raise ValueError("corrupted Kinexis snapshot state length")
     core.state = loaded_state

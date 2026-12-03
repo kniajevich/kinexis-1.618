@@ -300,6 +300,36 @@ def test_top_level_lazy_exports() -> None:
     assert hasattr(kc, 'KinexisPipeline')
 
 
+def test_snapshot_roundtrip_and_corrupt_metadata(tmp_path) -> None:
+    import struct
+    import pytest
+    from src.kinexis_core.memory_store import LocalTextIndex
+    from src.kinexis_core.packing import pack_ternary_matrix
+    from src.kinexis_core.snapshot import MAGIC, load_snapshot, save_snapshot
+    from src.kinexis_core.state import LinearStateCore
+
+    packed = pack_ternary_matrix([[1, 0, -1], [0, 1, 0]], scale=0.5)
+    core = LinearStateCore(dim=3, use_ttt=True)
+    core.step([0.1, 0.2, 0.3])
+    idx = LocalTextIndex()
+    idx.add_document('d1', 'golden ratio ternary state', tags=['kinexis'])
+
+    snap_file = tmp_path / 'state.knx1'
+    n_bytes = save_snapshot(snap_file, packed, core, index=idx)
+    assert n_bytes > 12
+
+    restored_p, restored_c, restored_idx = load_snapshot(snap_file)
+    assert restored_p.rows == 2 and restored_p.cols == 3
+    assert restored_c.dim == 3 and restored_c.use_ttt is True
+    assert len(restored_idx.search('golden', top_k=2)) == 1
+
+    bad_meta = b'{not json'
+    bad_file = tmp_path / 'bad.knx1'
+    bad_file.write_bytes(MAGIC + struct.pack('<II', len(bad_meta), 0) + bad_meta)
+    with pytest.raises(ValueError, match='corrupted Kinexis snapshot metadata'):
+        load_snapshot(bad_file)
+
+
 def test_orchestrator_step_budget_and_tool_runner() -> None:
     import shutil
     from src.kinexis_core.loop import BudgetConfig, Orchestrator, ToolRunner
