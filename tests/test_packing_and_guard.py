@@ -22,3 +22,8 @@ def test_verify_python_snippet_passes_valid_code() -> None:
     tests = "from candidate_mod import add_nums\n\ndef test_add() -> None:\n    assert add_nums(2, 3) == 5\n"
     report = verify_python_snippet(mod, tests, run_ruff=False)
     assert report.passed
+
+
+def test_verify_python_snippet_rejects_syntax_error() -> None:
+    rep = verify_python_snippet('def broken(:\n    return 1\n', 'from candidate_mod import broken\ndef test_ok():\n    assert broken() == 1\n')
+    assert rep.passed is False

@@ -23,3 +23,10 @@ def test_evaluate_verification_gain_improves_precision() -> None:
     assert rep.raw_pass_rate == 0.5
     assert rep.verified_pass_rate == 1.0
     assert rep.rejected_count == 3
+
+
+def test_compare_sequence_scaling_small_seq() -> None:
+    res = compare_sequence_scaling(seq_len=4, dim=4)
+    assert res.seq_len == 4
+    assert res.dim == 4
+    assert res.linear_ops <= res.quadratic_ops
