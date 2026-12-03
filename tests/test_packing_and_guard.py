@@ -127,3 +127,41 @@ def test_pipeline_runs_tool_checks_once() -> None:
     )
     assert len(calls) == 1
     assert res.verification['echo_chk'].passed is True
+
+
+def test_snapshot_roundtrip_and_decoder(tmp_path) -> None:
+    import json
+    import struct
+    import pytest
+    from src.kinexis_core.decoder import BlockDiffusionDecoder
+    from src.kinexis_core.memory_store import LocalTextIndex
+    from src.kinexis_core.packing import pack_ternary_matrix
+    from src.kinexis_core.snapshot import MAGIC, load_snapshot, save_snapshot
+    from src.kinexis_core.state import LinearStateCore
+
+    packed = pack_ternary_matrix([[1, -1, 0], [1, 0, -1]], scale=0.5)
+    core = LinearStateCore(dim=3, use_ttt=False)
+    core.state = [0.25, -0.5, 0.75]
+    idx = LocalTextIndex()
+    idx.add_document('m1', 'Golden ratio convergence in latent loops', tags=['phi'])
+
+    snap_file = tmp_path / 'state.knx'
+    n_bytes = save_snapshot(snap_file, packed, core, index=idx)
+    assert n_bytes > 12
+
+    p2, c2, idx2 = load_snapshot(snap_file)
+    assert (p2.rows, p2.cols) == (2, 3)
+    assert c2.state == [0.25, -0.5, 0.75]
+    assert idx2.search('phi', top_k=1)[0][0] == 'm1'
+
+    bad_meta = json.dumps({'rows': 2, 'cols': 3, 'scale': 1.0, 'state_dim': 3, 'use_ttt': False, 'state': [0.1, 0.2], 'docs': []}).encode('utf-8')
+    bad_file = tmp_path / 'bad_state.knx'
+    bad_file.write_bytes(MAGIC + struct.pack('<II', len(bad_meta), len(packed.data)) + bad_meta + packed.data)
+    with pytest.raises(ValueError, match='state length'):
+        load_snapshot(bad_file)
+
+    dec = BlockDiffusionDecoder(block_size=4, max_passes=4, confidence_threshold=0.9)
+    out = dec.decode_block(['ctx'], lambda _view, pass_idx, slot: (f't{slot}', 0.95 if pass_idx >= 1 else 0.1))
+    assert out.passes == 1
+    assert out.tokens == ['t0', 't1', 't2', 't3']
+    assert BlockDiffusionDecoder(block_size=0).decode_block(['ctx'], lambda _v, _p, _s: ('x', 1.0)).passes == 0

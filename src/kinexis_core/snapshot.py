@@ -96,8 +96,9 @@ def load_snapshot(
 
     core = LinearStateCore(dim=int(meta["state_dim"]), use_ttt=bool(meta["use_ttt"]))
     loaded_state: List[float] = [float(v) for v in meta["state"]]
-    if len(loaded_state) == core.dim:
-        core.state = loaded_state
+    if len(loaded_state) != core.dim:
+        raise ValueError("corrupted Kinexis snapshot state length")
+    core.state = loaded_state
 
     idx = LocalTextIndex()
     for doc in meta.get("docs", []):
