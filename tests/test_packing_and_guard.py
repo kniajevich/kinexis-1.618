@@ -196,3 +196,15 @@ def test_state_core_rejects_non_finite_and_runner_filters_env(monkeypatch, tmp_p
     ok, out = ToolRunner().run('pytest', args=[])
     assert ok is True, out
     assert out_file.read_text(encoding='utf-8') == '<missing>'
+
+
+def test_cli_repair_invalid_timeout_fallback(monkeypatch, tmp_path) -> None:
+    from src.kinexis_core.cli import run_cli
+    prompt_f = tmp_path / 'prompt.txt'
+    tests_f = tmp_path / 'test_sol.py'
+    prompt_f.write_text('Return x unchanged', encoding='utf-8')
+    tests_f.write_text('from solution import solution\ndef test_ok():\n    assert solution(3) == 3\n', encoding='utf-8')
+    monkeypatch.setenv('KINEXIS_LLM_URL', '')
+    monkeypatch.setenv('KINEXIS_LLM_TIMEOUT', 'not-a-number')
+    rc = run_cli(['repair', '--prompt-file', str(prompt_f), '--tests-file', str(tests_f), '--max-attempts', '1'])
+    assert rc in (0, 1)

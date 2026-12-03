@@ -96,7 +96,11 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
         llm_url = os.environ.get("KINEXIS_LLM_URL", "").strip()
         llm_model = os.environ.get("KINEXIS_LLM_MODEL", "qwen2.5-coder").strip()
         llm_key = os.environ.get("KINEXIS_LLM_API_KEY", "").strip()
-        llm_timeout = float(os.environ.get("KINEXIS_LLM_TIMEOUT", "60.0"))
+        raw_timeout = os.environ.get("KINEXIS_LLM_TIMEOUT", "60.0").strip()
+        try:
+            llm_timeout = float(raw_timeout)
+        except ValueError:
+            llm_timeout = 60.0
 
         def _gen(msgs):
             if not llm_url:
