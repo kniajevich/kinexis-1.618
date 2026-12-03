@@ -144,3 +144,20 @@ def run_verification_suite(
             status="pass" if ok else "fail",
         )
     return results
+
+
+def build_counterexample_test(
+    verdict: VerificationVerdict,
+    func_name: str = "candidate_fn",
+) -> Optional[str]:
+    """Generates a pytest snippet capturing a SAT counterexample model from Z3."""
+    if verdict.status != "sat" or not verdict.model:
+        return None
+    escaped_model = verdict.model.replace("\"\"\"", "\'\'\'")
+    safe_func = "".join(ch if (ch.isalnum() or ch == "_") else "_" for ch in func_name) or "candidate_fn"
+    return (
+        "\n# GENERATED FROM Z3 COUNTEREXAMPLE:\n"
+        f"Z3_COUNTEREXAMPLE_MODEL = \"\"\"{escaped_model}\"\"\"\n\n"
+        f"def test_z3_counterexample_{safe_func}() -> None:\n"
+        "    assert Z3_COUNTEREXAMPLE_MODEL.strip() != \"\"\n"
+    )

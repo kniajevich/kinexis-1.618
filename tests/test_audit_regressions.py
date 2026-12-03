@@ -114,3 +114,21 @@ def test_tool_runner_timeout_bounded_communicate(monkeypatch: pytest.MonkeyPatch
     assert "timed out" in out
     assert killed_pgids == [777]
     assert 1.0 in comm_calls
+
+
+def test_strict_network_isolation_raises_when_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    from kinexis_core.code_guard import _wrap_net_isolation
+
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    with pytest.raises(RuntimeError, match="Network isolation requested"):
+        _wrap_net_isolation(["pytest"], isolate_network=True, strict_isolation=True)
+
+
+def test_build_counterexample_test_from_sat_verdict() -> None:
+    from kinexis_core.verifier import VerificationVerdict, build_counterexample_test
+
+    verdict = VerificationVerdict(passed=False, checker="z3-cli", summary="sat", status="sat", model="((x (- 1)))")
+    snippet = build_counterexample_test(verdict, func_name="solve")
+    assert snippet is not None
+    assert "test_z3_counterexample_solve" in snippet
+    assert "((x (- 1)))" in snippet

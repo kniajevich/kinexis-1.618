@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional
 
 from kinexis_core.code_guard import CodeCheckReport, verify_python_snippet
+from kinexis_core.verifier import VerificationVerdict, build_counterexample_test
 
 GeneratorFn = Callable[[List[Dict[str, str]]], str]
 
@@ -75,10 +76,17 @@ def run_repair_loop(
     timeout_sec: float = 8.0,
     run_ruff: bool = False,
     prefer_single_func: bool = True,
+    z3_verdict: Optional[VerificationVerdict] = None,
 ) -> RepairResult:
     messages: List[Dict[str, str]] = [{'role': 'user', 'content': task_prompt}]
     history: List[AttemptRecord] = []
     last_code = ''
+
+    effective_test_code = test_code
+    if z3_verdict is not None:
+        ce_test = build_counterexample_test(z3_verdict)
+        if ce_test:
+            effective_test_code = effective_test_code + ce_test
 
     for attempt in range(1, max(1, max_attempts) + 1):
         raw = generate_fn(messages)

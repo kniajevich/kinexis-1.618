@@ -63,10 +63,14 @@ def _preexec_limits(timeout_sec: float, max_mem_mb: int = 512):
     return _apply
 
 
-def _wrap_net_isolation(cmd: list[str], isolate_network: bool) -> list[str]:
-    if not isolate_network or os.name != "posix":
+def _wrap_net_isolation(
+    cmd: list[str],
+    isolate_network: bool,
+    strict_isolation: bool = False,
+) -> list[str]:
+    if not isolate_network:
         return cmd
-    unshare_bin = shutil.which("unshare")
+    unshare_bin = shutil.which("unshare") if os.name == "posix" else None
     if unshare_bin:
         probe = subprocess.run(
             [unshare_bin, "-n", "--", "true"],
@@ -77,6 +81,8 @@ def _wrap_net_isolation(cmd: list[str], isolate_network: bool) -> list[str]:
         )
         if probe.returncode == 0:
             return [unshare_bin, "-n", "--", *cmd]
+    if strict_isolation:
+        raise RuntimeError("Network isolation requested but unavailable")
     return cmd
 
 
@@ -87,6 +93,7 @@ def verify_python_snippet(
     run_ruff: bool = True,
     max_mem_mb: int = 512,
     isolate_network: bool = False,
+    strict_isolation: bool = False,
 ) -> CodeCheckReport:
     """Writes candidate module and pytest suite to a temp dir and executes checks."""
     pytest_bin = shutil.which("pytest")
@@ -120,7 +127,7 @@ def verify_python_snippet(
 
         try:
             proc = subprocess.run(
-                _wrap_net_isolation([pytest_bin, "-q", str(root / "test_candidate.py")], isolate_network=isolate_network),
+                _wrap_net_isolation([pytest_bin, "-q", str(root / "test_candidate.py")], isolate_network=isolate_network, strict_isolation=strict_isolation),
                 cwd=str(root),
                 capture_output=True,
                 text=True,
