@@ -26,3 +26,8 @@ Compact ternary representations, linear state/TTT dynamics, golden-ratio search,
 - **Repair Feedback:** `run_repair_loop` and `kinexis repair --json` expose `last_feedback` when repair attempts are exhausted.
 
 - **Numerical & Snapshot Hardening:** `LinearStateCore.step` rejects non-finite inputs, `unpack_ternary_matrix` guards against truncated buffers, `load_snapshot` validates state vector length, and `measure_core_prototype` preserves external `tracemalloc` sessions.
+## Recent Hardening & Audit Summary
+
+- **Quantization & Search Bounds (`ternary.py`, `golden_search.py`):** Reject negative/non-finite `deadzone` values and non-finite matrix entries in `quantize_ternary_matrix`, and enforce finite interval bounds and positive finite `tol` in `golden_section_minimize` / `golden_section_maximize`.
+- **Ternary Unpacking & Snapshot Integrity (`packing.py`, `snapshot.py`):** Guard `unpack_ternary_matrix` against negative dimensions and truncated byte buffers, and normalize malformed snapshot metadata/JSON errors to `ValueError`.
+- **CLI, Orchestrator & Lazy Exports (`cli.py`, `loop.py`, `__init__.py`):** Safely fall back to `60.0s` when `KINEXIS_LLM_TIMEOUT` is non-finite or non-positive, preserve `tracemalloc` state in benchmark runs, expand lazy top-level exports, and verify the test suite (`61 passed`).
