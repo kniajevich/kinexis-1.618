@@ -265,3 +265,28 @@ def test_ternary_and_golden_search_edge_guards() -> None:
         golden_section_minimize(lambda x: x * x, -math.inf, 1.0)
     max_res = golden_section_maximize(lambda x: -((x - 0.5) ** 2), 0.0, 1.0, tol=1e-4, max_iters=40)
     assert abs(max_res.best_x - 0.5) < 0.02
+
+
+def test_packing_roundtrip_and_truncated_guard() -> None:
+    import pytest
+    from src.kinexis_core.experiments import compare_sequence_scaling, evaluate_verification_gain
+    from src.kinexis_core.packing import PackedTernaryMatrix, pack_ternary_matrix, unpack_ternary_matrix
+
+    mat = [[1, -1, 0], [0, 1, -1], [-1, 0, 1], [1, 1, 0]]
+    packed = pack_ternary_matrix(mat, scale=0.5)
+    assert packed.packed_bytes == 3
+    assert packed.fp32_equivalent_bytes == 48
+    assert packed.compression_vs_fp32 == 16.0
+    assert unpack_ternary_matrix(packed) == mat
+
+    short_packed = PackedTernaryMatrix(rows=2, cols=3, scale=1.0, data=b'\x00')
+    with pytest.raises(ValueError, match='truncated'):
+        unpack_ternary_matrix(short_packed)
+
+    sc = compare_sequence_scaling(seq_len=8, dim=4)
+    assert sc.linear_ops == 32
+    assert sc.quadratic_ops == 512
+
+    vg = evaluate_verification_gain([1, 2, 3, 4], lambda x: x % 2 == 0, lambda x: x % 2 == 0)
+    assert vg.verified_pass_rate == 1.0
+    assert vg.rejected_count == 2

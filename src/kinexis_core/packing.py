@@ -72,7 +72,12 @@ def pack_ternary_matrix(weights_t: List[List[int]], scale: float) -> PackedTerna
 
 def unpack_ternary_matrix(packed: PackedTernaryMatrix) -> List[List[int]]:
     """Unpacks a PackedTernaryMatrix back into a 2D list of {-1, 0, +1}."""
+    if packed.rows < 0 or packed.cols < 0:
+        raise ValueError("rows and cols must be non-negative")
     total = packed.rows * packed.cols
+    expected_bytes = (total + 3) // 4
+    if len(packed.data) < expected_bytes:
+        raise ValueError("truncated packed ternary data")
     if total == 0:
         return [[] for _ in range(packed.rows)]
 
