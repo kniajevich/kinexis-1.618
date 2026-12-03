@@ -29,16 +29,19 @@ def measure_core_prototype(
     max_latent_iters: int = 8,
 ) -> Tuple[List[float], BenchmarkReport]:
     """Runs a combined ternary matvec + latent loop benchmark and records resource usage."""
-    tracemalloc.start()
+    was_tracing = tracemalloc.is_tracing()
+    if not was_tracing:
+        tracemalloc.start()
     t0 = time.perf_counter()
-
-    q_w, scale = quantize_ternary_matrix(weights)
-    out, op_stats = ternary_matvec(q_w, scale, x)
-    latent_res = run_latent_loop(out, step_fn=latent_step_fn, max_iters=max_latent_iters)
-
-    elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    try:
+        q_w, scale = quantize_ternary_matrix(weights)
+        out, op_stats = ternary_matvec(q_w, scale, x)
+        latent_res = run_latent_loop(out, step_fn=latent_step_fn, max_iters=max_latent_iters)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        _, peak_bytes = tracemalloc.get_traced_memory()
+    finally:
+        if not was_tracing and tracemalloc.is_tracing():
+            tracemalloc.stop()
 
     report = BenchmarkReport(
         elapsed_ms=elapsed_ms,

@@ -221,3 +221,25 @@ def test_verify_python_snippet_handles_oserror(monkeypatch) -> None:
     rep = verify_python_snippet('def f(x): return x', 'def test_f(): assert True', run_ruff=False)
     assert rep.passed is False
     assert 'execution error' in rep.pytest_output
+
+
+def test_benchmark_preserves_external_tracemalloc_and_report_md() -> None:
+    import tracemalloc
+    from src.kinexis_core.benchmark import measure_core_prototype
+    from src.kinexis_core.report import build_kinexis_report
+
+    tracemalloc.start()
+    try:
+        weights = [[1.0, -1.0], [0.0, 0.5]]
+        x = [0.5, -0.5]
+        out_vec, rep = measure_core_prototype(weights, x, lambda z, _it: [v * 0.1 for v in z], max_latent_iters=3)
+        assert len(out_vec) == 2
+        assert rep.elapsed_ms >= 0.0
+        assert rep.peak_mem_kb >= 0.0
+        assert tracemalloc.is_tracing()
+    finally:
+        if tracemalloc.is_tracing():
+            tracemalloc.stop()
+
+    md = build_kinexis_report(seq_len=16, dim=4).to_markdown()
+    assert 'Kinexis 1.618 Benchmark Report' in md
