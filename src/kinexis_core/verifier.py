@@ -19,13 +19,36 @@ class VerificationVerdict:
     checker: str
     summary: str
     status: str = "unknown"
+    model: Optional[str] = None
 
 
-def _evaluate_outcome(outcome: str, expected_status: Optional[str]) -> bool:
+def _parse_cli_outcome(raw_output: str) -> tuple[str, Optional[str]]:
+    lines = [line.strip() for line in raw_output.splitlines() if line.strip()]
+    if not lines:
+        return "error", None
+    first = lines[0].lower()
+    if first in ("sat", "unsat", "unknown"):
+        remainder = "\n".join(lines[1:]).strip() or None
+        return first, remainder
+    return "error", None
+
+
+def _evaluate_outcome(
+    outcome: str,
+    expected_status: Optional[str],
+    mode: Optional[str] = None,
+) -> bool:
     if outcome not in ("sat", "unsat"):
         return False
     if expected_status is not None:
         return outcome == expected_status.strip().lower()
+    if mode is not None:
+        norm_mode = mode.strip().lower()
+        if norm_mode == "invariant":
+            # Invariant/assertion-violation check: unsat proves counterexample does not exist.
+            return outcome == "unsat"
+        if norm_mode in ("satisfiable", "postcondition", "sat"):
+            return outcome == "sat"
     return True
 
 
@@ -33,6 +56,7 @@ def check_z3_smt2(
     smt_script: str,
     timeout_sec: float = 5.0,
     expected_status: Optional[str] = None,
+    mode: Optional[str] = None,
 ) -> VerificationVerdict:
     """Evaluates an SMT-LIB2 snippet using Z3 CLI or Python z3 bindings if available."""
     norm_expected = expected_status.strip().lower() if expected_status else None
@@ -50,14 +74,14 @@ def check_z3_smt2(
                 check=False,
             )
             out = (proc.stdout + "\n" + proc.stderr).strip()
-            first_line = out.splitlines()[0].strip().lower() if out else ""
-            outcome = first_line if first_line in ("sat", "unsat") else "error"
-            ok = proc.returncode == 0 and _evaluate_outcome(outcome, norm_expected)
+            outcome, model_text = _parse_cli_outcome(out)
+            ok = proc.returncode == 0 and _evaluate_outcome(outcome, norm_expected, mode=mode)
             return VerificationVerdict(
                 passed=ok,
                 checker="z3-cli",
                 summary=out[:1000],
                 status=outcome,
+                model=model_text[:1000] if model_text else None,
             )
         except subprocess.TimeoutExpired:
             return VerificationVerdict(
@@ -76,19 +100,24 @@ def check_z3_smt2(
         solver.set("timeout", int(timeout_sec * 1000))
         solver.from_string(smt_script)
         res = solver.check()
+        model_text: Optional[str] = None
         if res == z3.sat:
             outcome = "sat"
+            model_text = str(solver.model())
         elif res == z3.unsat:
             outcome = "unsat"
         else:
             outcome = "unknown"
-        ok = _evaluate_outcome(outcome, norm_expected)
-        model_info = str(solver.model()) if res == z3.sat else ""
+        ok = _evaluate_outcome(outcome, norm_expected, mode=mode)
+        summary_parts = [str(res)]
+        if model_text:
+            summary_parts.append(model_text)
         return VerificationVerdict(
             passed=ok,
             checker="z3-py",
-            summary=f"{res} {model_info}".strip()[:1000],
+            summary=" ".join(summary_parts).strip()[:1000],
             status=outcome,
+            model=model_text[:1000] if model_text else None,
         )
 
     return VerificationVerdict(

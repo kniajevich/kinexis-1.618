@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+import subprocess
 import time
 import pytest
 
@@ -53,3 +53,64 @@ def test_linear_state_core_independence_with_reset() -> None:
     core.reset_state()
     y2 = core.step([0.8, -0.4])
     assert y1 == y2
+
+
+def test_ternary_matvec_non_finite_scale() -> None:
+    with pytest.raises(ValueError, match="scale"):
+        ternary_matvec([[1, 0]], float("nan"), [1.0, 2.0])
+
+
+def test_z3_semantic_modes_and_cli_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
+    from kinexis_core.verifier import _evaluate_outcome, _parse_cli_outcome, check_z3_smt2
+
+    assert _evaluate_outcome("unsat", expected_status=None, mode="invariant") is True
+    assert _evaluate_outcome("sat", expected_status=None, mode="invariant") is False
+    assert _evaluate_outcome("sat", expected_status=None, mode="satisfiable") is True
+
+    status, model = _parse_cli_outcome("sat\n((x 42))")
+    assert status == "sat"
+    assert model == "((x 42))"
+
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/z3" if name == "z3" else None)
+
+    class _FakeProc:
+        returncode = 0
+        stdout = "unsat\n"
+        stderr = ""
+
+    monkeypatch.setattr("subprocess.run", lambda *args, **kwargs: _FakeProc())
+    verdict = check_z3_smt2("(check-sat)", mode="invariant")
+    assert verdict.passed is True
+    assert verdict.status == "unsat"
+
+
+def test_tool_runner_timeout_bounded_communicate(monkeypatch: pytest.MonkeyPatch) -> None:
+    from kinexis_core.loop import ToolRunner
+
+    killed_pgids: list[int] = []
+    comm_calls: list[Optional[float]] = []
+
+    class _FakeProc:
+        pid = 4242
+        returncode = 0
+
+        def communicate(self, timeout: Optional[float] = None):
+            comm_calls.append(timeout)
+            if timeout is not None and timeout < 0.5:
+                raise subprocess.TimeoutExpired(cmd="pytest", timeout=timeout)
+            return "", ""
+
+        def kill(self) -> None:
+            pass
+
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/pytest")
+    monkeypatch.setattr("subprocess.Popen", lambda *args, **kwargs: _FakeProc())
+    monkeypatch.setattr("os.getpgid", lambda pid: 777)
+    monkeypatch.setattr("os.killpg", lambda pgid, sig: killed_pgids.append(pgid))
+
+    runner = ToolRunner()
+    ok, out = runner.run("pytest", timeout_sec=0.01)
+    assert ok is False
+    assert "timed out" in out
+    assert killed_pgids == [777]
+    assert 1.0 in comm_calls
