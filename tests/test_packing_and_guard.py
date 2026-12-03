@@ -107,3 +107,23 @@ def test_local_text_index_search_and_budget() -> None:
     assert hits and hits[0][0] == 'd1'
     compressed = idx.retrieve_compressed('ternary z3', max_chars=45, top_k=2)
     assert len(compressed) <= 45
+
+
+def test_pipeline_runs_tool_checks_once() -> None:
+    from src.kinexis_core.loop import ToolRunner
+    from src.kinexis_core.pipeline import KinexisPipeline
+    from src.kinexis_core.state import LinearStateCore
+    calls = []
+    runner = ToolRunner()
+    runner.custom_handlers['echo_chk'] = lambda args: (calls.append(args) or True, 'ok')
+    pipe = KinexisPipeline(state_core=LinearStateCore(dim=4), runner=runner)
+    res = pipe.run(
+        query='q',
+        latent_seed=[0.1] * pipe.state_core.dim,
+        latent_step_fn=lambda z, _it: [v * 0.5 for v in z],
+        token_scorer_fn=lambda toks, _step, _pos: (toks[0], 1.0),
+        max_latent_iters=2,
+        tool_checks=[('echo_chk', ['--check'])],
+    )
+    assert len(calls) == 1
+    assert res.verification['echo_chk'].passed is True

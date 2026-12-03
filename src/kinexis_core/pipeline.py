@@ -82,8 +82,13 @@ class KinexisPipeline:
         if tool_checks:
             orch = Orchestrator(budget=self.budget, runner=self.runner or ToolRunner())
             _, history = orch.run_plan(tool_checks, finalize_fn=lambda h: f"steps={len(h)}")
-            tool_verdicts = run_verification_suite(tool_checks[: self.budget.max_steps], runner=self.runner)
-            verdicts.update(tool_verdicts)
+            for step in history:
+                verdicts[step.tool] = VerificationVerdict(
+                    passed=step.ok,
+                    checker=step.tool,
+                    summary=step.output,
+                    status="pass" if step.ok else "fail",
+                )
 
         repair_res: Optional[RepairResult] = None
         if code_task_prompt and code_test_code and code_generator_fn is not None:
