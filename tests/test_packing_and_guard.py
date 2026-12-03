@@ -84,3 +84,13 @@ def test_tool_runner_handles_oserror(monkeypatch) -> None:
     ok, out = runner.run('fake_tool')
     assert ok is False
     assert 'permission denied' in out
+
+
+def test_top_level_package_lazy_exports() -> None:
+    import pytest
+    import kinexis_core
+    assert callable(kinexis_core.check_z3_smt2)
+    assert callable(kinexis_core.build_kinexis_report)
+    assert callable(kinexis_core.pack_ternary_matrix)
+    with pytest.raises(AttributeError):
+        _ = kinexis_core.nonexistent_symbol_xyz
