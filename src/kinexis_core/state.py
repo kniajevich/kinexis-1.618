@@ -33,6 +33,8 @@ class LinearStateCore:
         if len(x) != self.dim:
             raise ValueError(f"expected input dim {self.dim}, got {len(x)}")
 
+        if decay_raw is not None and len(decay_raw) != self.dim:
+            raise ValueError(f'expected decay_raw dim {self.dim}, got {len(decay_raw)}')
         decays = decay_raw if decay_raw is not None else [0.0] * self.dim
         next_state: List[float] = []
         out: List[float] = []
@@ -74,6 +76,10 @@ def run_latent_loop(
     tol: float = 1e-4,
 ) -> LatentLoopResult:
     """Iterates in latent space before emitting output, stopping early on convergence."""
+    if max_iters < 1:
+        raise ValueError('max_iters must be >= 1')
+    if tol < 0.0:
+        raise ValueError('tol must be non-negative')
     latent = list(initial_latent)
     last_delta = float("inf")
     converged = False

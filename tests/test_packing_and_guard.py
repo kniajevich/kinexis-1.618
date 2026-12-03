@@ -58,3 +58,15 @@ def test_golden_maximize_degenerate_and_empty_candidates() -> None:
     assert vg.raw_pass_rate == 0.0
     assert vg.verified_pass_rate == 0.0
     assert vg.rejected_count == 0
+
+
+def test_state_and_latent_loop_validation() -> None:
+    import pytest
+    from src.kinexis_core.state import LinearStateCore, run_latent_loop
+    core = LinearStateCore(dim=2)
+    with pytest.raises(ValueError):
+        core.step([0.1, 0.2], decay_raw=[0.0])
+    with pytest.raises(ValueError):
+        run_latent_loop([0.0], lambda z, _it: z, max_iters=0)
+    with pytest.raises(ValueError):
+        run_latent_loop([0.0], lambda z, _it: z, tol=-1e-3)
