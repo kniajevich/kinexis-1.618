@@ -290,3 +290,11 @@ def test_packing_roundtrip_and_truncated_guard() -> None:
     vg = evaluate_verification_gain([1, 2, 3, 4], lambda x: x % 2 == 0, lambda x: x % 2 == 0)
     assert vg.verified_pass_rate == 1.0
     assert vg.rejected_count == 2
+
+
+def test_top_level_lazy_exports() -> None:
+    import src.kinexis_core as kc
+    assert hasattr(kc, 'save_snapshot')
+    assert hasattr(kc, 'load_snapshot')
+    assert hasattr(kc, 'LinearStateCore')
+    assert hasattr(kc, 'KinexisPipeline')

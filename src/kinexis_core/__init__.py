@@ -20,6 +20,14 @@ __all__ = [
     "ternary_matvec",
     "build_kinexis_report",
     "KinexisReport",
+    "LinearStateCore",
+    "run_latent_loop",
+    "golden_section_minimize",
+    "golden_section_maximize",
+    "GoldenSearchResult",
+    "save_snapshot",
+    "load_snapshot",
+    "KinexisPipeline",
 ]
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
@@ -38,6 +46,14 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "ternary_matvec": (".ternary", "ternary_matvec"),
     "build_kinexis_report": (".report", "build_kinexis_report"),
     "KinexisReport": (".report", "KinexisReport"),
+    "LinearStateCore": (".state", "LinearStateCore"),
+    "run_latent_loop": (".state", "run_latent_loop"),
+    "golden_section_minimize": (".golden_search", "golden_section_minimize"),
+    "golden_section_maximize": (".golden_search", "golden_section_maximize"),
+    "GoldenSearchResult": (".golden_search", "GoldenSearchResult"),
+    "save_snapshot": (".snapshot", "save_snapshot"),
+    "load_snapshot": (".snapshot", "load_snapshot"),
+    "KinexisPipeline": (".pipeline", "KinexisPipeline"),
 }
 
 

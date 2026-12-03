@@ -24,3 +24,5 @@ Compact ternary representations, linear state/TTT dynamics, golden-ratio search,
 - **Z3 Status Checks:** `check_z3_smt2` and `kinexis z3 --expected-status {sat,unsat}` report normalized solver outcomes (`sat`, `unsat`, `timeout`, `error`, `missing`) and verify expected satisfiability/unsatisfiability.
 - **Sandboxed Snippet Execution:** `code_guard.verify_python_snippet` strips sensitive secret/cloud environment variables and applies POSIX CPU/memory `rlimit` bounds during `pytest`/`ruff` runs.
 - **Repair Feedback:** `run_repair_loop` and `kinexis repair --json` expose `last_feedback` when repair attempts are exhausted.
+
+- **Numerical & Snapshot Hardening:** `LinearStateCore.step` rejects non-finite inputs, `unpack_ternary_matrix` guards against truncated buffers, `load_snapshot` validates state vector length, and `measure_core_prototype` preserves external `tracemalloc` sessions.
