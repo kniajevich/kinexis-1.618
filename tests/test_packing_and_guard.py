@@ -300,6 +300,26 @@ def test_top_level_lazy_exports() -> None:
     assert hasattr(kc, 'KinexisPipeline')
 
 
+def test_orchestrator_step_budget_and_tool_runner() -> None:
+    import shutil
+    from src.kinexis_core.loop import BudgetConfig, Orchestrator, ToolRunner
+
+    runner = ToolRunner()
+    ok, msg = runner.run('nonexistent_kinexis_tool_xyz', args=['--version'], timeout_sec=1.0)
+    assert ok is False
+    assert 'tool not allowed' in msg
+
+    allowed_attr = getattr(runner, 'allowed_tools', None) or getattr(ToolRunner, 'ALLOWED_TOOLS', ())
+    available_tool = next((t for t in allowed_attr if shutil.which(t)), None)
+    assert available_tool is not None
+
+    orch = Orchestrator(budget=BudgetConfig(max_steps=2, timeout_sec=10.0), runner=runner)
+    plan = [(available_tool, ['--version']), (available_tool, ['--version']), (available_tool, ['--version'])]
+    ans, hist = orch.run_plan(plan, finalize_fn=lambda h: f'steps={len(h)}')
+    assert ans == 'steps=2'
+    assert len(hist) == 2
+    assert all(isinstance(step.elapsed_sec, float) and step.elapsed_sec >= 0.0 for step in hist)
+
 def test_cli_repair_nonfinite_timeout_fallback(tmp_path, monkeypatch, capsys) -> None:
     import json
     import sys
