@@ -151,13 +151,16 @@ def build_counterexample_test(
     func_name: str = "candidate_fn",
 ) -> Optional[str]:
     """Generates a pytest snippet capturing a SAT counterexample model from Z3."""
+    import hashlib
+
     if verdict.status != "sat" or not verdict.model:
         return None
     escaped_model = verdict.model.replace("\"\"\"", "\'\'\'")
     safe_func = "".join(ch if (ch.isalnum() or ch == "_") else "_" for ch in func_name) or "candidate_fn"
+    digest = hashlib.sha256(f"{safe_func}:{verdict.model}".encode("utf-8")).hexdigest()[:8]
     return (
         "\n# GENERATED FROM Z3 COUNTEREXAMPLE:\n"
-        f"Z3_COUNTEREXAMPLE_MODEL = \"\"\"{escaped_model}\"\"\"\n\n"
-        f"def test_z3_counterexample_{safe_func}() -> None:\n"
-        "    assert Z3_COUNTEREXAMPLE_MODEL.strip() != \"\"\n"
+        f"Z3_COUNTEREXAMPLE_MODEL_{digest} = \"\"\"{escaped_model}\"\"\"\n\n"
+        f"def test_z3_counterexample_{safe_func}_{digest}() -> None:\n"
+        f"    assert Z3_COUNTEREXAMPLE_MODEL_{digest}.strip() != \"\"\n"
     )

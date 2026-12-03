@@ -32,7 +32,7 @@ def _kill_process_group(proc: subprocess.Popen[str]) -> None:
     if sys.platform != "win32":
         try:
             os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
     else:
         proc.kill()

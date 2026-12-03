@@ -130,5 +130,15 @@ def test_build_counterexample_test_from_sat_verdict() -> None:
     verdict = VerificationVerdict(passed=False, checker="z3-cli", summary="sat", status="sat", model="((x (- 1)))")
     snippet = build_counterexample_test(verdict, func_name="solve")
     assert snippet is not None
-    assert "test_z3_counterexample_solve" in snippet
+    assert "test_z3_counterexample_solve_" in snippet
     assert "((x (- 1)))" in snippet
+
+
+def test_sandbox_max_mem_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    from kinexis_core.code_guard import _resolve_max_mem_mb
+
+    monkeypatch.setenv("KINEXIS_SANDBOX_MAX_MEM_MB", "1024")
+    assert _resolve_max_mem_mb(512) == 1024
+
+    monkeypatch.setenv("KINEXIS_SANDBOX_MAX_MEM_MB", "invalid")
+    assert _resolve_max_mem_mb(512) == 512

@@ -37,6 +37,18 @@ def _build_restricted_env() -> Dict[str, str]:
     return clean
 
 
+def _resolve_max_mem_mb(max_mem_mb: int) -> int:
+    raw = os.environ.get("KINEXIS_SANDBOX_MAX_MEM_MB")
+    if raw is not None:
+        try:
+            parsed = int(raw.strip())
+            if parsed > 0:
+                return parsed
+        except ValueError:
+            pass
+    return max_mem_mb
+
+
 def _preexec_limits(timeout_sec: float, max_mem_mb: int = 512):
     def _apply() -> None:
         if resource is None:
@@ -101,7 +113,8 @@ def verify_python_snippet(
         return CodeCheckReport(passed=False, pytest_output="pytest not found in PATH")
 
     restricted_env = _build_restricted_env()
-    preexec = _preexec_limits(timeout_sec=timeout_sec, max_mem_mb=max_mem_mb) if os.name == "posix" else None
+    effective_mem_mb = _resolve_max_mem_mb(max_mem_mb)
+    preexec = _preexec_limits(timeout_sec=timeout_sec, max_mem_mb=effective_mem_mb) if os.name == "posix" else None
 
     with tempfile.TemporaryDirectory(prefix="kinexis_guard_") as tmp_dir:
         root = Path(tmp_dir)
