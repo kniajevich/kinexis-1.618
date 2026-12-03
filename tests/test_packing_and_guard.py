@@ -37,3 +37,11 @@ def test_restricted_env_strips_secrets(monkeypatch) -> None:
     assert 'GITHUB_TOKEN' not in env
     assert 'OPENAI_API_KEY' not in env
     assert env.get('PYTHONDONTWRITEBYTECODE') == '1'
+
+
+def test_kinexis_report_markdown_and_small_dims() -> None:
+    from src.kinexis_core.report import build_kinexis_report
+    rep = build_kinexis_report(seq_len=1, dim=1)
+    md = rep.to_markdown()
+    assert 'Kinexis 1.618 Benchmark Report' in md
+    assert 'T=1, D=1' in md
