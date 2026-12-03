@@ -208,3 +208,16 @@ def test_cli_repair_invalid_timeout_fallback(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv('KINEXIS_LLM_TIMEOUT', 'not-a-number')
     rc = run_cli(['repair', '--prompt-file', str(prompt_f), '--tests-file', str(tests_f), '--max-attempts', '1'])
     assert rc in (0, 1)
+
+
+def test_verify_python_snippet_handles_oserror(monkeypatch) -> None:
+    import subprocess
+    from src.kinexis_core.code_guard import verify_python_snippet
+
+    def _boom(*_args, **_kwargs):
+        raise OSError('exec format error')
+
+    monkeypatch.setattr(subprocess, 'run', _boom)
+    rep = verify_python_snippet('def f(x): return x', 'def test_f(): assert True', run_ruff=False)
+    assert rep.passed is False
+    assert 'execution error' in rep.pytest_output

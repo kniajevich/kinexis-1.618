@@ -78,17 +78,21 @@ def verify_python_snippet(
         (root / "test_candidate.py").write_text(test_code, encoding="utf-8")
 
         lint_out: Optional[str] = None
-        if run_ruff and shutil.which("ruff"):
-            lint_proc = subprocess.run(
-                [shutil.which("ruff") or "ruff", "check", str(root)],
-                capture_output=True,
-                text=True,
-                timeout=timeout_sec,
-                env=restricted_env,
-                preexec_fn=preexec,
-                check=False,
-            )
-            lint_out = (lint_proc.stdout + "\n" + lint_proc.stderr).strip()[:1500]
+        ruff_bin = shutil.which("ruff") if run_ruff else None
+        if run_ruff and ruff_bin:
+            try:
+                lint_proc = subprocess.run(
+                    [ruff_bin, "check", str(root)],
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_sec,
+                    env=restricted_env,
+                    preexec_fn=preexec,
+                    check=False,
+                )
+                lint_out = (lint_proc.stdout + "\n" + lint_proc.stderr).strip()[:1500]
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                lint_out = f"ruff check error: {exc}"[:1500]
 
         try:
             proc = subprocess.run(
@@ -105,6 +109,12 @@ def verify_python_snippet(
             return CodeCheckReport(
                 passed=False,
                 pytest_output=f"pytest timed out after {timeout_sec}s",
+                lint_output=lint_out,
+            )
+        except OSError as exc:
+            return CodeCheckReport(
+                passed=False,
+                pytest_output=f"pytest execution error: {exc}",
                 lint_output=lint_out,
             )
 
