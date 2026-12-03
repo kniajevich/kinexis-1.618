@@ -18,3 +18,9 @@ Compact ternary representations, linear state/TTT dynamics, golden-ratio search,
 - `PYTHONPATH=src python -m kinexis_core.cli bench --dim 8 --iters 10 --json`
 - `PYTHONPATH=src python -m kinexis_core.cli report --seq-len 32 --dim 8 --json`
 - `PYTHONPATH=src python -m kinexis_core.cli repair --help`
+
+## Verification & Guard Highlights
+
+- **Z3 Status Checks:** `check_z3_smt2` and `kinexis z3 --expected-status {sat,unsat}` report normalized solver outcomes (`sat`, `unsat`, `timeout`, `error`, `missing`) and verify expected satisfiability/unsatisfiability.
+- **Sandboxed Snippet Execution:** `code_guard.verify_python_snippet` strips sensitive secret/cloud environment variables and applies POSIX CPU/memory `rlimit` bounds during `pytest`/`ruff` runs.
+- **Repair Feedback:** `run_repair_loop` and `kinexis repair --json` expose `last_feedback` when repair attempts are exhausted.
