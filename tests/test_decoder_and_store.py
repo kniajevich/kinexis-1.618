@@ -26,3 +26,10 @@ def test_local_text_index_respects_char_budget() -> None:
     out = idx.retrieve_compressed("ternary weights", max_chars=80)
     assert len(out) <= 80
     assert "d1" in out
+
+
+def test_local_text_index_zero_budget_and_empty_query() -> None:
+    idx = LocalTextIndex()
+    idx.add_document('doc1', 'Some content here', tags=['t1'])
+    assert idx.retrieve_compressed('content', max_chars=0) == ''
+    assert idx.retrieve_compressed('nonexistent_xyz_999', max_chars=120) == ''
