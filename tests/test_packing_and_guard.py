@@ -45,3 +45,16 @@ def test_kinexis_report_markdown_and_small_dims() -> None:
     md = rep.to_markdown()
     assert 'Kinexis 1.618 Benchmark Report' in md
     assert 'T=1, D=1' in md
+
+
+def test_golden_maximize_degenerate_and_empty_candidates() -> None:
+    from src.kinexis_core.experiments import evaluate_verification_gain
+    from src.kinexis_core.golden_search import golden_section_maximize
+    g = golden_section_maximize(lambda x: -(x - 0.5) ** 2, low=0.5, high=0.5, tol=1e-4, max_iters=10)
+    assert abs(g.best_x - 0.5) < 1e-6
+    assert abs(g.best_value - 0.0) < 1e-6
+    vg = evaluate_verification_gain([], lambda _x: True, lambda _x: True)
+    assert vg.total_candidates == 0
+    assert vg.raw_pass_rate == 0.0
+    assert vg.verified_pass_rate == 0.0
+    assert vg.rejected_count == 0
