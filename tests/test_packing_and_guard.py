@@ -243,3 +243,25 @@ def test_benchmark_preserves_external_tracemalloc_and_report_md() -> None:
 
     md = build_kinexis_report(seq_len=16, dim=4).to_markdown()
     assert 'Kinexis 1.618 Benchmark Report' in md
+
+
+def test_ternary_and_golden_search_edge_guards() -> None:
+    import math
+    import pytest
+    from src.kinexis_core.golden_search import golden_section_maximize, golden_section_minimize
+    from src.kinexis_core.ternary import quantize_ternary_matrix, ternary_matvec
+
+    with pytest.raises(ValueError, match='deadzone'):
+        quantize_ternary_matrix([[1.0, 0.0]], deadzone=-0.1)
+    with pytest.raises(ValueError, match='finite values'):
+        quantize_ternary_matrix([[math.nan, 0.0]])
+
+    q_w, scale = quantize_ternary_matrix([[1.0, -1.0, 0.0], [0.0, 1.0, -1.0]], deadzone=0.25)
+    y, stats = ternary_matvec(q_w, scale, [1.0, 2.0, 3.0])
+    assert len(y) == 2
+    assert stats.mul_ops == 2
+
+    with pytest.raises(ValueError, match='bounds must be finite'):
+        golden_section_minimize(lambda x: x * x, -math.inf, 1.0)
+    max_res = golden_section_maximize(lambda x: -((x - 0.5) ** 2), 0.0, 1.0, tol=1e-4, max_iters=40)
+    assert abs(max_res.best_x - 0.5) < 0.02

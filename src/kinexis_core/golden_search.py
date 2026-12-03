@@ -26,10 +26,12 @@ def golden_section_minimize(
     max_iters: int = 50,
 ) -> GoldenSearchResult:
     """Minimizes a unimodal scalar function fn(x) over [low, high] using golden ratio cuts."""
+    if not (math.isfinite(low) and math.isfinite(high)):
+        raise ValueError("low and high bounds must be finite")
     if high < low:
         low, high = high, low
-    if tol <= 0.0:
-        raise ValueError("tol must be positive")
+    if not math.isfinite(tol) or tol <= 0.0:
+        raise ValueError("tol must be positive and finite")
     if max_iters < 1:
         raise ValueError("max_iters must be >= 1")
 

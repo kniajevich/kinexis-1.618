@@ -15,9 +15,15 @@ class OpStats:
 
 def quantize_ternary_matrix(weights: List[List[float]], deadzone: float = 0.25) -> tuple[List[List[int]], float]:
     """Quantizes a 2D float matrix into {-1, 0, +1} with mean-abs scale."""
+    import math
+    if deadzone < 0.0 or not math.isfinite(deadzone):
+        raise ValueError("deadzone must be a finite non-negative number")
     if not weights or not weights[0]:
         return [], 1.0
 
+    for row in weights:
+        if any(not math.isfinite(x) for x in row):
+            raise ValueError("weights must contain only finite values")
     flat_abs = [abs(x) for row in weights for x in row]
     scale = sum(flat_abs) / len(flat_abs)
     if scale == 0.0:
