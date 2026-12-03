@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import urllib.error
@@ -99,6 +100,8 @@ def run_cli(argv: Optional[List[str]] = None) -> int:
         raw_timeout = os.environ.get("KINEXIS_LLM_TIMEOUT", "60.0").strip()
         try:
             llm_timeout = float(raw_timeout)
+            if not math.isfinite(llm_timeout) or llm_timeout <= 0.0:
+                llm_timeout = 60.0
         except ValueError:
             llm_timeout = 60.0
 

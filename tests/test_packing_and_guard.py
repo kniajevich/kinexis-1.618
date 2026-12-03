@@ -298,3 +298,49 @@ def test_top_level_lazy_exports() -> None:
     assert hasattr(kc, 'load_snapshot')
     assert hasattr(kc, 'LinearStateCore')
     assert hasattr(kc, 'KinexisPipeline')
+
+
+def test_cli_repair_nonfinite_timeout_fallback(tmp_path, monkeypatch, capsys) -> None:
+    import json
+    import sys
+    import urllib.request
+    from src.kinexis_core.cli import run_cli
+
+    task_file = tmp_path / 'task.txt'
+    test_file = tmp_path / 'test_sol.py'
+    task_file.write_text('Return x unchanged', encoding='utf-8')
+    test_file.write_text(
+        'import importlib.util\n'
+        'from pathlib import Path\n'
+        '_here = Path(__file__).resolve().parent\n'
+        '_cand_files = [p for p in _here.glob("*.py") if not p.name.startswith("test_") and not p.name.startswith("conftest")]\n'
+        'assert _cand_files, f"No candidate module in {list(_here.iterdir())}"\n'
+        '_spec = importlib.util.spec_from_file_location("candidate_mod", _cand_files[0])\n'
+        '_mod = importlib.util.module_from_spec(_spec)\n'
+        '_spec.loader.exec_module(_mod)\n'
+        'def test_ok(): assert _mod.solution(3) == 3\n',
+        encoding='utf-8',
+    )
+
+    seen_timeouts = []
+    class _DummyResp:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self):
+            body = {'choices': [{'message': {'content': 'def solution(x):\n    return x\n'}}]}
+            return json.dumps(body).encode('utf-8')
+
+    def _fake_urlopen(req, timeout=None):
+        seen_timeouts.append(timeout)
+        return _DummyResp()
+
+    monkeypatch.setenv('KINEXIS_LLM_URL', 'http://127.0.0.1:9/v1/chat/completions')
+    monkeypatch.setenv('KINEXIS_LLM_TIMEOUT', 'nan')
+    monkeypatch.setattr(urllib.request, 'urlopen', _fake_urlopen)
+    monkeypatch.setattr(sys, 'argv', ['kinexis', 'repair', '--prompt-file', str(task_file), '--tests-file', str(test_file), '--json'])
+
+    rc = run_cli()
+    assert rc == 0
+    assert seen_timeouts == [60.0]
+    out = json.loads(capsys.readouterr().out)
+    assert out['passed'] is True
