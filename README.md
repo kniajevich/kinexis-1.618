@@ -1,5 +1,11 @@
 # Kinexis 1.618
 
+> **Licensing Notice (Dual Licensing)**
+> This project is source-available under the **PolyForm Noncommercial License 1.0.0**.
+> Commercial use, SaaS hosting, or redistribution in commercial products requires a paid license.
+> **Commercial licensing:** contact kniajevich.
+
+
 Compact ternary representations, linear state/TTT dynamics, golden-ratio search, verification guards, and an automated code repair loop (`kinexis_core`).
 
 ## Core Modules (`src/kinexis_core/`)

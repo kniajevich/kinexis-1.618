@@ -8,7 +8,7 @@ version = "1.618.0"
 description = "Kinexis 1.618: compact 1.58-bit, linear/TTT state, latent reasoning, block decoding, and external verification core."
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "Apache-2.0"}
+license = { text = "PolyForm-Noncommercial-1.0.0" }
 authors = [
   {name = "Kniajevich"}
 ]
